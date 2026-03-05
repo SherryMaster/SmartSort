@@ -6,7 +6,7 @@ APP_VERSION = "1.0.0"
 APP_AUTHOR = "Shaheer Ahmed"
 
 # Directory Paths
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent.parent.resolve()
 CONFIG_DIR = PROJECT_ROOT / "config"
 LOG_DIR = PROJECT_ROOT / "logs"
 ASSETS_DIR = PROJECT_ROOT / "assets"
