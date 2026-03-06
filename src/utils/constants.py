@@ -4,6 +4,7 @@ from pathlib import Path
 APP_NAME = "SmartSort"
 APP_VERSION = "1.0.0"
 APP_AUTHOR = "Shaheer Ahmed"
+APP_DESCRIPTION = "Automated File Organization Utility"
 
 # Directory Paths
 PROJECT_ROOT = Path(__file__).parent.parent.parent.resolve()
