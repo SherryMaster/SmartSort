@@ -55,7 +55,7 @@ class ConfigManager:
             "custom_rules": []
         }
     
-    def save_config(self, config: Dict[str, Any]) -> bool:
+    def save_config(self) -> bool:
         """Save configuration to the JSON file with backup."""
         try:
             if self.config_path.exists():
@@ -63,7 +63,7 @@ class ConfigManager:
                 shutil.copy2(self.config_path, backup_path)
             
             with self.config_path.open('w') as f:
-                json.dump(config, f, indent=2)
+                json.dump(self.config, f, indent=2)
                 
             logger.info(f"Config saved: {self.config_path}")
             return True

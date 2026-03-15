@@ -17,12 +17,14 @@ class MainWindow:
         self.window.geometry(f"{width}x{height}")
         self.window.minsize(800, 500)
         
-        self.on_select_folder = None
-        self.on_start_monitoring = None
-        self.on_stop_monitoring = None
-        self.on_run_now = None
-        self.on_settings = None
-        self.on_undo = None
+        from typing import Callable
+
+        self.on_select_folder: Callable | None = None
+        self.on_start_monitoring: Callable | None = None
+        self.on_stop_monitoring: Callable | None = None
+        self.on_run_now: Callable | None = None
+        self.on_settings: Callable | None = None
+        self.on_undo: Callable | None = None
         
         self.monitoring_active = False
         
