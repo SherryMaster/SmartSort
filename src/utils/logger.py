@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime
-from utils.constants import PROJECT_ROOT
+from .constants import PROJECT_ROOT
 
 def setup_logging(log_level=logging.INFO):
     """Configure root logger with file and console handlers."""

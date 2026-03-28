@@ -42,3 +42,4 @@ history.json
 config_backup.json
 test_output/
 installer_output/
+testing.py
