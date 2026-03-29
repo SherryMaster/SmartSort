@@ -15,6 +15,7 @@ from gui.main_window import MainWindow
 from gui.settings_dialog import SettingsDialog
 from utils.config_manager import ConfigManager
 from utils.history_manager import HistoryManager
+from utils.exception_handler import handle_errors, ConfigurationError
 from core.rule_engine import RuleEngine
 from core.file_service import FileService
 
@@ -53,6 +54,7 @@ class SmartSortApp:
             self.main_window.add_log_entry(f"Folder selected: {folder}")
             logger.info(f"Folder selected: {folder}")
     
+    @handle_errors()
     def on_start_monitoring(self):
         """Handle starting the monitoring process."""
         folder = self.config_mgr.get("monitoring.target_directory", "")
@@ -66,6 +68,7 @@ class SmartSortApp:
         self.main_window.add_log_entry("📁 Monitoring started...")
         logger.info("Monitoring started.")
     
+    @handle_errors()
     def on_stop_monitoring(self):
         """Handle stopping the monitoring process."""
         self.config_mgr.set("monitoring.enabled", False)
@@ -73,6 +76,7 @@ class SmartSortApp:
         self.main_window.add_log_entry("🛑 Monitoring stopped.")
         logger.info("Monitoring stopped.")
     
+    @handle_errors()
     def on_run_now(self):
         """Handle running the sorting process immediately."""
         folder = self.config_mgr.get("monitoring.target_directory", "")
@@ -84,6 +88,7 @@ class SmartSortApp:
         self.main_window.add_log_entry("⚡ Running sorting process...")
         logger.info("Running sorting process...")
     
+    @handle_errors()
     def on_settings(self):
         """Handle opening the settings dialog."""
         current_config = self.config_mgr.config
@@ -93,17 +98,23 @@ class SmartSortApp:
         """Handle saving settings from the dialog."""
         try:
             self.config_mgr.config = new_config
-            self.config_mgr.save_config()
+            if not self.config_mgr.save_config():
+                raise ConfigurationError("Failed to persist updated settings")
             self.main_window.add_log_entry("✅ Settings saved.")
-        except Exception as e:
+        except ConfigurationError as e:
             self.main_window.add_log_entry(f"❌ Error saving settings: {str(e)}")
             logger.error(f"Error saving settings: {str(e)}")
     
+    @handle_errors()
     def on_undo(self):
         """Handle undoing the last sorting action."""
-        action = self.history_mgr.undo_last_action()
-        if action:
-            self.main_window.add_log_entry(f"↩️ Undid action: {action}")
+        from src.core.undo_manager import UndoManager
+
+        undo_mgr = UndoManager(self.history_mgr, self.file_service)
+        success, message = undo_mgr.undo_last_action()
+        
+        if success:
+            self.main_window.add_log_entry(f"↩️ Undid action: {message}")
         else:
             self.main_window.add_log_entry("❌ No actions to undo.")
     

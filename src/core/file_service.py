@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 from typing import Tuple, Optional
 from datetime import datetime
+from src.utils.exception_handler import ErrorRecovery, FileOperationError
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,26 @@ class FileService:
     def move_file(self, source: str, destination: str, rename_on_collision: bool = True) -> Tuple[bool, str]:
         """Move a file from source to destination, with optional renaming on collision."""
         try:
+            
+            # Import safety checks
+            from src.utils.safety_checks import SafetyChecks
+
+            # Check file safety
+            safe, warning = SafetyChecks.check_file_safety(source)
+            if not safe:
+                return False, warning
+
+            # Check destination safety
+            dest_dir = Path(destination).parent
+            safe, warning = SafetyChecks.check_destination_safety(str(dest_dir))
+            if not safe:
+                return False, warning
+
+            # Check disk space
+            enough_space, message = SafetyChecks.check_disk_space(str(dest_dir))
+            if not enough_space:
+                return False, message
+            
             if not self.file_exists(source):
                 msg = f"Source file does not exist: {source}"
                 logger.error(msg)
@@ -82,13 +103,24 @@ class FileService:
                         logger.error(msg)
                         return False, msg
             
-            dest_path.parent.mkdir(parents=True, exist_ok=True)            
-            shutil.move(source, dest_path)
+            dest_path.parent.mkdir(parents=True, exist_ok=True)
+
+            def _move_operation() -> None:
+                shutil.move(source, dest_path)
+
+            ErrorRecovery.retry_operation(
+                _move_operation,
+                max_retries=self.max_retries,
+                delay=0.25,
+            )
             logger.info(f"File moved from {source} to {dest_path}")
             return True, f"File moved to {dest_path}"
             
         except Exception as e:
-            msg = f"Error moving file from {source} to {destination}: {e}"
+            file_error = FileOperationError(
+                f"Error moving file from {source} to {destination}: {e}"
+            )
+            msg = str(file_error)
             logger.error(msg)
             return False, msg
     

@@ -12,18 +12,21 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from utils.logger import setup_logging
 from utils.constants import APP_NAME, APP_VERSION
+from utils.exception_handler import setup_global_exception_handlers
+from gui.app import SmartSortApp
 
 logger = logging.getLogger(__name__)
 
 def initialize_application():
     """Perform any necessary initialization before running the app."""
     logger.info(f"Initializing {APP_NAME} v{APP_VERSION}")
-    pass
+    setup_global_exception_handlers()
 
 def run_app():
     """Start the main application loop."""
     logger.info("Starting application")
-    pass
+    app = SmartSortApp()
+    app.run()
 
 def main():
     """Main function to set up logging, initialize, and run the app."""
