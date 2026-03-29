@@ -6,9 +6,14 @@ import logging
 from pathlib import Path
 from typing import Optional, Tuple, Callable
 
-from src.core.file_service import FileService
-from src.core.rule_engine import RuleEngine
-from src.utils.history_manager import HistoryManager
+try:
+    from src.core.file_service import FileService
+    from src.core.rule_engine import RuleEngine
+    from src.utils.history_manager import HistoryManager
+except ModuleNotFoundError:
+    from core.file_service import FileService
+    from core.rule_engine import RuleEngine
+    from utils.history_manager import HistoryManager
 
 logger = logging.getLogger(__name__)
 
@@ -49,42 +54,66 @@ class SortingService:
             for entry in dir_path.iterdir():
                 if not entry.is_file():
                     continue
-                
-                total_files += 1
-                logger.debug(f"Discovering file: {entry.name}")
-                
-                category = self.rule_engine.categorize_file(entry.name)
-                if category is None:
-                    logger.debug(f"No category rule matched: {entry.name}")
-                    continue
-                
-                logger.debug(f"Category matched: {entry.name} -> {category}")
-                
-                category_dir = dir_path / category
-                dir_created = self.file_service.create_directory(str(category_dir))   
-                if not dir_created:
-                    logger.error(f"Failed to create category directory: {category_dir}")
-                    failed_files += 1
-                    continue
-                
-                destination_path = str(category_dir / entry.name)
-                move_ok, move_msg = self.file_service.move_file(str(entry), destination_path)
 
-                if move_ok:
+                total_files += 1
+                sorted_ok, failed_ok = self.sort_file(str(entry), directory)
+                if sorted_ok:
                     sorted_files += 1
-                    logger.info(f"Moved file: {entry.name} -> {category}")
-                    self._safe_log_move_history(str(entry), destination_path)
-                    self._safe_emit_progress(f"SUCCESS: {entry.name} -> {category}")
-                else:
+                elif failed_ok:
                     failed_files += 1
-                    logger.error(f"Failed to move file: {entry.name} -> {category}. Reason: {move_msg}")
-                    self._safe_emit_progress(f"FAILED: {entry.name} -> {category}. Reason: {move_msg}")
                     
             return total_files, sorted_files, failed_files
         
         except Exception as e:
             logger.error(f"Error during sorting: {e}")
             return (0, 0, 0)
+
+    def sort_file(self, file_path: str, base_directory: Optional[str] = None) -> Tuple[bool, bool]:
+        """
+        Sort a single file.
+
+        Returns:
+            Tuple[bool, bool]: (sorted_successfully, failed_to_sort)
+        """
+        try:
+            source = Path(file_path)
+            if not source.exists() or not source.is_file():
+                logger.debug(f"Skipping non-file path: {file_path}")
+                return False, False
+
+            target_root = Path(base_directory) if base_directory else source.parent
+
+            # Skip files already inside a known category folder.
+            if source.parent.name in self.rule_engine.get_all_categories():
+                return False, False
+
+            category = self.rule_engine.categorize_file(source.name)
+            if category is None:
+                logger.debug(f"No category rule matched: {source.name}")
+                return False, False
+
+            category_dir = target_root / category
+            if not self.file_service.create_directory(str(category_dir)):
+                logger.error(f"Failed to create category directory: {category_dir}")
+                self._safe_emit_progress(
+                    f"FAILED: {source.name} -> {category}. Reason: could not create target directory"
+                )
+                return False, True
+
+            destination_path = str(category_dir / source.name)
+            move_ok, move_msg = self.file_service.move_file(str(source), destination_path)
+            if move_ok:
+                logger.info(f"Moved file: {source.name} -> {category}")
+                self._safe_log_move_history(str(source), destination_path)
+                self._safe_emit_progress(f"SUCCESS: {source.name} -> {category}")
+                return True, False
+
+            logger.error(f"Failed to move file: {source.name} -> {category}. Reason: {move_msg}")
+            self._safe_emit_progress(f"FAILED: {source.name} -> {category}. Reason: {move_msg}")
+            return False, True
+        except Exception as e:
+            logger.error(f"Error sorting file '{file_path}': {e}")
+            return False, True
     
     def _safe_log_move_history(self, source_path: str, destination_path: str) -> None:
         """Log move history without breaking the sorting flow."""

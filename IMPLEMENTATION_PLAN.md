@@ -1834,14 +1834,14 @@ class SortingService:
 
 ### 5.4 Phase 5 Completion Checklist
 
-- [ ] `src/core/watcher.py` created
-- [ ] `src/core/scheduler.py` created
-- [ ] `src/core/sorting_service.py` created
-- [ ] File watcher detects new files
-- [ ] Debouncing works correctly
-- [ ] Scheduler runs at intervals
-- [ ] Sorting service processes files
-- [ ] History is logged during sorting
+- [x] `src/core/watcher.py` created
+- [x] `src/core/scheduler.py` created
+- [x] `src/core/sorting_service.py` created
+- [x] File watcher detects new files
+- [x] Debouncing works correctly
+- [x] Scheduler runs at intervals
+- [x] Sorting service processes files
+- [x] History is logged during sorting
 
 ---
 

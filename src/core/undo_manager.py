@@ -6,8 +6,13 @@ import logging
 import shutil
 from pathlib import Path
 from typing import Optional, List
-from src.utils.history_manager import Action, HistoryManager
-from src.core.file_service import FileService
+
+try:
+    from src.utils.history_manager import Action, HistoryManager
+    from src.core.file_service import FileService
+except ModuleNotFoundError:
+    from utils.history_manager import Action, HistoryManager
+    from core.file_service import FileService
 
 
 logger = logging.getLogger(__name__)

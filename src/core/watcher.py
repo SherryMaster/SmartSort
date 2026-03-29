@@ -5,6 +5,7 @@ File Watcher - Real-time directory monitoring using watchdog.
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Optional, Callable
 from watchdog.observers import Observer, ObserverType
@@ -15,9 +16,15 @@ logger = logging.getLogger(__name__)
 class SmartSortEventHandler(FileSystemEventHandler):
     """Custom event handler for SmartSort file monitoring."""
     
-    def __init__(self, on_file_created: Callable, debounce_time: float = 2.0) -> None:
+    def __init__(
+        self,
+        on_file_created: Callable[[str], None],
+        on_file_deleted: Optional[Callable[[str], None]] = None,
+        debounce_time: float = 2.0,
+    ) -> None:
         super().__init__()
         self.on_file_created = on_file_created
+        self.on_file_deleted = on_file_deleted
         self.debounce_time = debounce_time
         self.event_timers = {}
         
@@ -39,6 +46,26 @@ class SmartSortEventHandler(FileSystemEventHandler):
         # Debounce: wait before processing
         self._schedule_processing(event)
     
+    def on_deleted(self, event: FileModifiedEvent) -> None:
+        """Handle file deletion events."""
+        if event.is_directory:
+            return
+
+        file_path = event.src_path
+        logger.debug(f"File deleted: {file_path}")
+
+        if file_path in self.event_timers:
+            timer = self.event_timers[file_path]
+            if timer.is_alive():
+                timer.cancel()
+            self.event_timers.pop(file_path, None)
+
+        if self.on_file_deleted:
+            try:
+                self.on_file_deleted(file_path)
+            except Exception as exc:
+                logger.error(f"Delete callback failed for {file_path}: {exc}")
+
     def _schedule_processing(self, event: FileModifiedEvent) -> None:
         """Schedule processing of the file event with debounce."""
         file_path = event.src_path
@@ -48,7 +75,6 @@ class SmartSortEventHandler(FileSystemEventHandler):
             if timer.is_alive():
                 timer.cancel()
         
-        import threading
         timer = threading.Timer(
             self.debounce_time,
             self.on_file_created,
@@ -56,18 +82,34 @@ class SmartSortEventHandler(FileSystemEventHandler):
         )
         self.event_timers[file_path] = timer
         timer.start()
+
+    def stop(self) -> None:
+        """Cancel all active debounce timers."""
+        for timer in self.event_timers.values():
+            if timer.is_alive():
+                timer.cancel()
+        self.event_timers.clear()
         
 
 class DirectoryWatcher:
     """Watches one directory for file changes."""
     
-    def __init__(self, watch_directory: str, on_file_created: Callable[[str], None], recursive: bool = False, debounce_time: float = 2.0) -> None:
+    def __init__(
+        self,
+        watch_directory: str,
+        on_file_created: Callable[[str], None],
+        on_file_deleted: Optional[Callable[[str], None]] = None,
+        recursive: bool = False,
+        debounce_time: float = 2.0,
+    ) -> None:
         self.watch_directory = watch_directory
         self.on_file_created = on_file_created
+        self.on_file_deleted = on_file_deleted
         self.recursive = recursive
         self.debounce_time = debounce_time
         
         self.observer = None
+        self.event_handler: Optional[SmartSortEventHandler] = None
         self.is_watching = False
     
     def start_watching(self) -> bool:
@@ -78,10 +120,14 @@ class DirectoryWatcher:
                 logger.error(f"Directory does not exist or is not a folder: {self.watch_directory}")
                 return False
             
-            event_handler = SmartSortEventHandler(self.on_file_created, self.debounce_time)
+            self.event_handler = SmartSortEventHandler(
+                self.on_file_created,
+                self.on_file_deleted,
+                self.debounce_time,
+            )
             
             self.observer = Observer()
-            self.observer.schedule(event_handler, str(watch_path), recursive=self.recursive)
+            self.observer.schedule(self.event_handler, str(watch_path), recursive=self.recursive)
             self.observer.start()
             
             self.is_watching = True
@@ -96,10 +142,14 @@ class DirectoryWatcher:
     def stop_watching(self) -> bool:
         """Stop monitoring the directory."""
         try:
+            if self.event_handler:
+                self.event_handler.stop()
+
             if self.observer:
                 self.observer.stop()
                 self.observer.join(timeout=5)
                 self.observer = None
+            self.event_handler = None
             
             self.is_watching = False
             logger.info("Stopped watching directory.")

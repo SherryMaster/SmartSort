@@ -1,0 +1,975 @@
+@startuml
+' ============================================================
+' SmartSort Comprehensive Architecture Diagram
+' Source of truth generated from current codebase
+' ============================================================
+
+title SmartSort v1.0.0 - Comprehensive Application and Architecture Blueprint
+
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam dpi 170
+skinparam linetype polyline
+skinparam defaultFontName Segoe UI
+skinparam ArrowThickness 1
+skinparam packageStyle rectangle
+
+skinparam backgroundColor #F8FAFC
+skinparam handwritten false
+
+skinparam component {
+	BackgroundColor #EEF2FF
+	BorderColor #1D4ED8
+	FontColor #0F172A
+}
+
+skinparam class {
+	BackgroundColor #ECFEFF
+	BorderColor #0F766E
+	FontColor #0F172A
+	ArrowColor #0F766E
+}
+
+skinparam participant {
+	BackgroundColor #FFF7ED
+	BorderColor #C2410C
+	FontColor #111827
+}
+
+skinparam sequence {
+	ArrowColor #374151
+	LifeLineBorderColor #6B7280
+	LifeLineBackgroundColor #F9FAFB
+	ParticipantBorderColor #9CA3AF
+	ParticipantBackgroundColor #F3F4F6
+	ParticipantFontColor #111827
+	GroupBorderColor #9CA3AF
+	GroupHeaderBackgroundColor #E5E7EB
+	GroupBodyBackgroundColor #FFFFFF
+	DividerBorderColor #9CA3AF
+	DividerBackgroundColor #F3F4F6
+}
+
+skinparam note {
+	BackgroundColor #FFFBEB
+	BorderColor #D97706
+	FontColor #111827
+}
+
+skinparam state {
+	BackgroundColor #F0F9FF
+	BorderColor #0284C7
+	FontColor #0C4A6E
+}
+
+legend right
+	|= Layer |= Responsibility |
+	| Entry | Process bootstrap and app startup |
+	| GUI | CustomTkinter windows and interactions |
+	| Orchestration | Workflow coordination and callback routing |
+	| Core Services | Sorting, rules, file operations, scheduling, watching, undo |
+	| Utilities | Configuration, history, logging, validation, safety, exception handling |
+	| Persistence | src/config.json, src/history.json, logs/*.log |
+	| External | watchdog Observer, filesystem, OS permissions |
+endlegend
+
+' ============================================================
+' VIEW 1 - SYSTEM CONTEXT AND RUNTIME TOPOLOGY
+' ============================================================
+
+actor User as user
+component "src/main.py\nEntry point" as main_entry
+component "gui.app.SmartSortApp\nComposition Root" as app_shell
+component "gui.main_window.MainWindow\nSmartSortView implementation" as main_view
+component "gui.settings_dialog.SettingsDialog" as settings_ui
+
+component "core.application_controller.ApplicationController\nWorkflow Orchestrator" as app_ctrl
+component "core.sorting_service.SortingService" as sorting_svc
+component "core.rule_engine.RuleEngine" as rule_engine
+component "core.file_service.FileService" as file_svc
+component "core.undo_manager.UndoManager" as undo_mgr
+component "core.scheduler.TaskScheduler" as scheduler
+component "core.watcher.DirectoryWatcher\n+ SmartSortEventHandler" as watcher
+
+component "utils.config_manager.ConfigManager" as cfg_mgr
+component "utils.history_manager.HistoryManager" as history_mgr
+component "utils.logger.setup_logging" as logger_setup
+component "utils.exception_handler\n(global hooks + decorators)" as ex_handler
+component "utils.safety_checks.SafetyChecks" as safety_checks
+component "utils.validators.Validators" as validators
+
+database "src/config.json\n+ src/config.json.backup" as cfg_file
+database "src/history.json" as hist_file
+folder "logs/smartsort_<timestamp>.log" as log_files
+collections "Target directory\n(files + category folders)" as fs_target
+cloud "watchdog.Observer\n(OS file events)" as watchdog_ext
+
+user --> main_entry : execute app
+main_entry --> logger_setup : setup_logging()
+main_entry --> ex_handler : setup_global_exception_handlers()
+main_entry --> app_shell : SmartSortApp()
+main_entry --> app_shell : run()
+
+app_shell --> cfg_mgr : instantiate
+app_shell --> history_mgr : instantiate
+app_shell --> file_svc : instantiate
+app_shell --> rule_engine : build from categories
+app_shell --> sorting_svc : inject dependencies
+app_shell --> undo_mgr : inject dependencies
+app_shell --> main_view : instantiate
+app_shell --> app_ctrl : inject view/services/managers
+
+cfg_mgr --> cfg_file : load/save JSON
+history_mgr --> hist_file : load/save action log
+logger_setup --> log_files : write structured logs
+
+app_ctrl --> main_view : register handlers + UI updates
+main_view --> app_ctrl : user actions
+app_ctrl --> scheduler : start/stop periodic sorting
+app_ctrl --> watcher : start/stop filesystem monitoring
+watcher --> watchdog_ext : subscribe events
+watchdog_ext --> watcher : created/modified/deleted notifications
+watcher --> app_ctrl : on_file_created / on_file_deleted callbacks
+
+app_ctrl --> sorting_svc : sort_directory()/sort_file()
+sorting_svc --> rule_engine : categorize_file()
+sorting_svc --> file_svc : create_directory()/move_file()
+file_svc --> safety_checks : pre-move checks
+sorting_svc --> history_mgr : log_file_move()
+app_ctrl --> undo_mgr : undo_last_action()
+undo_mgr --> history_mgr : undo_last_action()/add_action()
+undo_mgr --> file_svc : dependency for rollback context
+
+file_svc --> fs_target : move/rename/create directories
+sorting_svc --> app_ctrl : progress callback
+app_ctrl --> main_view : add_log_entry()/enable_undo_button()
+app_shell --> settings_ui : open settings dialog
+settings_ui --> app_ctrl : apply_settings(new_config)
+app_ctrl --> cfg_mgr : save_config()
+
+note bottom of app_ctrl
+	Single orchestration boundary for:
+	- monitoring lifecycle
+	- manual/periodic sorting passes
+	- watcher event reaction
+	- settings propagation
+	- undo dispatch
+end note
+
+note bottom of sorting_svc
+	Result tuple semantics:
+	- sort_directory -> (total_files, moved_files, failed_files)
+	- sort_file -> (sorted_successfully, failed_to_sort)
+end note
+
+newpage
+
+' ============================================================
+' VIEW 2 - PACKAGE AND MODULE ARCHITECTURE
+' ============================================================
+
+title SmartSort - Package and Module Structure (Dependency-Level)
+
+package "src" #E2E8F0 {
+	package "Entry" #DBEAFE {
+		class "main.py" as m_main {
+			+initialize_application()
+			+run_app()
+			+main()
+		}
+		class "__init__.py" as m_init {
+			+__version__
+			+__description__
+			+__author__
+			+PACKAGE_ROOT
+		}
+	}
+
+	package "gui" #DCFCE7 {
+		class "app.py\nSmartSortApp" as g_app {
+			+config_mgr: ConfigManager
+			+history_mgr: HistoryManager
+			+file_service: FileService
+			+rule_engine: RuleEngine
+			+sorting_service: SortingService
+			+undo_mgr: UndoManager
+			+main_window: MainWindow
+			+controller: ApplicationController
+			+on_select_folder()
+			+on_settings()
+			+_on_settings_saved(new_config)
+			+_on_close()
+			+run()
+		}
+
+		class "main_window.py\nMainWindow" as g_main {
+			+window: CTk
+			+monitoring_active: bool
+			+register_handlers(...)
+			+set_folder_path(folder_path)
+			+set_monitoring_status(active)
+			+add_log_entry(message)
+			+dispatch_to_ui(callback)
+			+enable_undo_button(enable)
+			+run()
+		}
+
+		class "settings_dialog.py\nSettingsDialog" as g_settings {
+			+config: Dict[str, Any]
+			+auto_start_var: BooleanVar
+			+interval_var: StringVar
+			+_save()
+			+_cancel()
+		}
+
+		class "dialogs.py\nUndoConfirmDialog" as g_undo_dialog
+		class "dialogs.py\nLogViewerDialog" as g_log_dialog
+	}
+
+	package "core" #FCE7F3 {
+		interface "interfaces.py\nSmartSortView" as c_view {
+			+register_handlers(...)
+			+set_folder_path(folder_path)
+			+set_monitoring_status(active)
+			+add_log_entry(message)
+			+enable_undo_button(enable)
+			+dispatch_to_ui(callback)
+		}
+
+		class "application_controller.py\nApplicationController" as c_app {
+			+view: SmartSortView
+			+config: ConfigManager
+			+sorting: SortingService
+			+undo: UndoManager
+			+watcher: DirectoryWatcher?
+			+scheduler: TaskScheduler
+			+initialize()
+			+set_selected_folder(folder_path)
+			+on_start_monitoring()
+			+on_stop_monitoring()
+			+on_run_now()
+			+apply_settings(config_data)
+			+on_undo()
+			+shutdown()
+			-_run_sort_pass()
+			-_on_file_event(file_path)
+			-_on_file_deleted(file_path)
+			-_on_sort_progress(message)
+			-_stop_watcher_if_running()
+			-_stop_scheduler_if_running()
+			-_is_valid_target(folder)
+			-_log(message)
+			-_set_undo_enabled(enabled)
+		}
+
+		class "sorting_service.py\nSortingService" as c_sort {
+			+rule_engine: RuleEngine
+			+file_service: FileService
+			+history: HistoryManager
+			+on_progress: Callable?
+			+sort_directory(directory)
+			+sort_file(file_path, base_directory?)
+			-_safe_log_move_history(source_path, destination_path)
+			-_safe_emit_progress(message)
+		}
+
+		class "rule_engine.py\nRule" as c_rule {
+			+pattern: str
+			+category: str
+			+rule_type: str
+			+compiled_pattern: Pattern?
+			+matches(filename)
+		}
+
+		class "rule_engine.py\nRuleEngine" as c_rules {
+			+rules: List[Rule]
+			+categories: set
+			+add_extension_rule(extension, category)
+			+categorize_file(filename)
+			+get_destination_path(filename, base_directory)
+			+get_all_categories()
+		}
+
+		class "file_service.py\nFileService" as c_file {
+			+max_retries: int
+			+file_exists(file_path)
+			+directory_exists(dir_path)
+			+create_directory(dir_path)
+			+get_file_extension(file_path)
+			+is_file_locked(file_path)
+			+move_file(source, destination, rename_on_collision=True)
+			-_rename_file_on_collision(file_path)
+		}
+
+		class "undo_manager.py\nUndoManager" as c_undo {
+			+history: HistoryManager
+			+file_service: FileService
+			+undo_last_action()
+			+get_undo_history(limit=20)
+			-_undo_move(action)
+			-_undo_copy(action)
+			-_undo_delete(action)
+		}
+
+		class "scheduler.py\nTaskScheduler" as c_sched {
+			+interval_seconds: int
+			+task
+			+is_running: bool
+			+_thread: Thread?
+			+start(task_func, task_name)
+			+stop()
+			+update_interval(new_interval)
+			-_run_scheduler(task_func, task_name)
+		}
+
+		class "watcher.py\nSmartSortEventHandler" as c_evt {
+			+on_file_created: Callable
+			+on_file_deleted: Callable?
+			+debounce_time: float
+			+event_timers: dict
+			+on_created(event)
+			+on_modified(event)
+			+on_deleted(event)
+			+stop()
+			-_schedule_processing(event)
+		}
+
+		class "watcher.py\nDirectoryWatcher" as c_watch {
+			+watch_directory: str
+			+recursive: bool
+			+debounce_time: float
+			+observer: Observer?
+			+event_handler: SmartSortEventHandler?
+			+is_watching: bool
+			+start_watching()
+			+stop_watching()
+			+is_active()
+		}
+	}
+
+	package "utils" #FEF3C7 {
+		class "config_manager.py\nConfigManager" as u_cfg {
+			+config_path: Path
+			+config: Dict[str, Any]
+			+save_config()
+			+get(key, default)
+			+set(key, value)
+			-_load_config()
+			-_get_default_config()
+		}
+
+		class "history_manager.py\nAction" as u_action {
+			+id: str
+			+timestamp: str
+			+action_type: str
+			+source_path: str
+			+destination_path: str
+			+status: str
+			+to_dict()
+			+from_dict(data)
+		}
+
+		class "history_manager.py\nHistoryManager" as u_hist {
+			+MAX_RECORDS: int = 100
+			+history_path: Path
+			+history: List[Action]
+			+add_action(action)
+			+log_file_move(source_path, destination_path, status)
+			+undo_last_action()
+			+get_history(limit=50)
+			-_load_history()
+			-_save_history()
+		}
+
+		class "logger.py" as u_log {
+			+setup_logging(log_level=INFO)
+		}
+
+		class "exception_handler.py\nErrorRecovery" as u_recovery {
+			+retry_operation(operation, max_retries=3, delay=1.0)
+		}
+
+		class "exception_handler.py\nDecorators and Hooks" as u_exc {
+			+handle_errors(default_return=None, log_level=ERROR)
+			+setup_global_exception_handlers()
+			-_global_exception_hook(...)
+			-_thread_exception_hook(...)
+		}
+
+		class "safety_checks.py\nSafetyChecks" as u_safe {
+			+RESTRICTED_EXTENSIONS
+			+RESTRICTED_FOLDERS
+			+check_file_safety(file_path)
+			+check_destination_safety(folder_path)
+			+check_disk_space(directory, required_mb=100)
+		}
+
+		class "validators.py\nValidators" as u_val {
+			+validate_directory_path(path)
+			+validate_file_path(path)
+			+validate_extension(extension)
+			+validate_category_name(name)
+			+validate_config_structure(config)
+		}
+
+		class "constants.py" as u_const {
+			+APP_NAME, APP_VERSION, APP_AUTHOR, APP_DESCRIPTION
+			+PROJECT_ROOT, CONFIG_DIR, LOG_DIR, ASSETS_DIR
+			+FILE_CATEGORIES
+			+DEFAULT_CONFIG_FILE, HISTORY_FILE
+			+RENAME_COLLISION_SEPARATOR, FILE_STABILIZATION_TIME
+			+WINDOW_WIDTH/HEIGHT and MIN sizes
+			+MAX_HISTORY_RECORDS, DEFAULT_MONITORING_INTERVAL
+		}
+	}
+}
+
+m_main --> u_log
+m_main --> u_const
+m_main --> u_exc
+m_main --> g_app
+
+g_app --> g_main
+g_app --> g_settings
+g_main ..|> c_view
+
+g_app --> u_cfg
+g_app --> u_hist
+g_app --> c_file
+g_app --> c_rules
+g_app --> c_sort
+g_app --> c_undo
+g_app --> c_app
+
+c_app --> c_view
+c_app --> u_cfg
+c_app --> c_sort
+c_app --> c_undo
+c_app --> c_sched
+c_app --> c_watch
+
+c_sort --> c_rules
+c_sort --> c_file
+c_sort --> u_hist
+c_file --> u_safe
+c_file --> u_recovery
+c_undo --> u_hist
+c_undo --> c_file
+
+c_watch --> c_evt
+c_watch --> "watchdog.Observer" : uses
+
+u_hist --> u_action
+u_cfg --> "src/config.json" : read/write
+u_hist --> "src/history.json" : read/write
+u_log --> "logs/*.log" : write
+
+note right of u_cfg
+	Config key consumption highlights:
+	- application.auto_start
+	- monitoring.target_directory
+	- monitoring.monitor_interval_seconds
+	- monitoring.recursive
+	- monitoring.debounce_timeout_seconds
+	- categories (extension mapping)
+end note
+
+note right of c_file
+	Move pipeline:
+	1) check_file_safety(source)
+	2) check_destination_safety(dest_dir)
+	3) check_disk_space(dest_dir)
+	4) validate source exists and unlocked
+	5) collision rename if needed
+	6) retry_operation(shutil.move)
+end note
+
+newpage
+
+' ============================================================
+' VIEW 3 - CORE CLASS RELATIONSHIPS (DETAIL)
+' ============================================================
+
+title SmartSort - Core Domain Deep Class View
+
+class ApplicationController {
+	+view: SmartSortView
+	+config: ConfigManager
+	+sorting: SortingService
+	+undo: UndoManager
+	+watcher: DirectoryWatcher?
+	+scheduler: TaskScheduler
+	+initialize()
+	+set_selected_folder(folder_path)
+	+on_start_monitoring()
+	+on_stop_monitoring()
+	+on_run_now()
+	+apply_settings(config_data)
+	+on_undo()
+	+shutdown()
+	-_run_sort_pass()
+	-_on_file_event(file_path)
+	-_on_file_deleted(file_path)
+	-_on_sort_progress(message)
+	-_stop_watcher_if_running()
+	-_stop_scheduler_if_running()
+	-_is_valid_target(folder)
+	-_log(message)
+	-_set_undo_enabled(enabled)
+}
+
+interface SmartSortView {
+	+register_handlers(...)
+	+set_folder_path(folder_path)
+	+set_monitoring_status(active)
+	+add_log_entry(message)
+	+enable_undo_button(enable)
+	+dispatch_to_ui(callback)
+}
+
+class SortingService {
+	+rule_engine: RuleEngine
+	+file_service: FileService
+	+history: HistoryManager
+	+on_progress: Callable?
+	+sort_directory(directory): (int,int,int)
+	+sort_file(file_path, base_directory?): (bool,bool)
+}
+
+class RuleEngine {
+	+rules: list[Rule]
+	+categories: set[str]
+	+add_extension_rule(extension, category)
+	+categorize_file(filename)
+	+get_destination_path(filename, base_directory)
+	+get_all_categories()
+}
+
+class Rule {
+	+pattern: str
+	+category: str
+	+rule_type: str
+	+compiled_pattern
+	+matches(filename)
+}
+
+class FileService {
+	+max_retries: int
+	+file_exists(file_path)
+	+directory_exists(dir_path)
+	+create_directory(dir_path)
+	+get_file_extension(file_path)
+	+is_file_locked(file_path)
+	+move_file(source, destination, rename_on_collision=True)
+	-_rename_file_on_collision(file_path)
+}
+
+class UndoManager {
+	+history: HistoryManager
+	+file_service: FileService
+	+undo_last_action(): (bool,str)
+	-_undo_move(action): (bool,str)
+	-_undo_copy(action): (bool,str)
+	-_undo_delete(action): (bool,str)
+	+get_undo_history(limit=20): list[str]
+}
+
+class TaskScheduler {
+	+interval_seconds: int
+	+is_running: bool
+	+start(task_func, task_name): bool
+	+stop(): bool
+	+update_interval(new_interval): bool
+	-_run_scheduler(task_func, task_name)
+}
+
+class DirectoryWatcher {
+	+watch_directory: str
+	+recursive: bool
+	+debounce_time: float
+	+event_handler: SmartSortEventHandler?
+	+observer
+	+is_watching: bool
+	+start_watching(): bool
+	+stop_watching(): bool
+	+is_active(): bool
+}
+
+class SmartSortEventHandler {
+	+event_timers: dict[str, Timer]
+	+on_created(event)
+	+on_modified(event)
+	+on_deleted(event)
+	-_schedule_processing(event)
+	+stop()
+}
+
+class ConfigManager {
+	+config_path: Path
+	+config: dict
+	+get(key, default)
+	+set(key, value)
+	+save_config(): bool
+}
+
+class HistoryManager {
+	+MAX_RECORDS = 100
+	+history: list[Action]
+	+add_action(action)
+	+log_file_move(source, destination, status)
+	+undo_last_action(): Action?
+	+get_history(limit): list[dict]
+}
+
+class Action {
+	+id
+	+timestamp
+	+action_type
+	+source_path
+	+destination_path
+	+status
+}
+
+class SafetyChecks {
+	+check_file_safety(file_path)
+	+check_destination_safety(folder_path)
+	+check_disk_space(directory, required_mb=100)
+}
+
+class ErrorRecovery {
+	+retry_operation(operation, max_retries=3, delay=1.0)
+}
+
+ApplicationController --> SmartSortView
+ApplicationController --> SortingService
+ApplicationController --> UndoManager
+ApplicationController --> ConfigManager
+ApplicationController --> TaskScheduler
+ApplicationController --> DirectoryWatcher
+
+SortingService --> RuleEngine
+SortingService --> FileService
+SortingService --> HistoryManager
+
+RuleEngine *-- Rule
+UndoManager --> HistoryManager
+UndoManager --> FileService
+HistoryManager *-- Action
+
+FileService --> SafetyChecks
+FileService --> ErrorRecovery
+DirectoryWatcher *-- SmartSortEventHandler
+
+note top of ApplicationController
+	Threading boundary aware operations:
+	- Watcher callbacks execute outside GUI loop
+	- UI writes are marshaled through view.dispatch_to_ui(...)
+	- Scheduler thread executes periodic _run_sort_pass
+end note
+
+newpage
+
+' ============================================================
+' VIEW 4 - STARTUP + MANUAL RUN SEQUENCE
+' ============================================================
+
+title SmartSort - Startup and Manual Sorting Sequence
+
+actor User as U
+participant "main.py" as MAIN
+participant "setup_logging" as LOG
+participant "setup_global_exception_handlers" as EXH
+participant "SmartSortApp" as APP
+participant "ConfigManager" as CFG
+participant "HistoryManager" as HIST
+participant "RuleEngine" as RE
+participant "SortingService" as SORT
+participant "UndoManager" as UNDO
+participant "MainWindow" as VIEW
+participant "ApplicationController" as CTRL
+
+U -> MAIN : launch process
+MAIN -> LOG : setup_logging()
+MAIN -> EXH : setup_global_exception_handlers()
+MAIN -> APP : SmartSortApp()
+
+activate APP
+APP -> CFG : __init__()
+CFG --> APP : config loaded (or defaults)
+APP -> HIST : __init__()
+HIST --> APP : history loaded
+APP -> RE : __init__(categories from config)
+APP -> SORT : __init__(rule_engine,file_service,history)
+APP -> UNDO : __init__(history,file_service)
+APP -> VIEW : __init__()
+APP -> CTRL : __init__(view,config,sorting,undo)
+APP -> CTRL : initialize()
+CTRL -> VIEW : register_handlers(...)
+CTRL -> VIEW : set_folder_path(last_folder?)
+CTRL -> VIEW : enable_undo_button(False)
+CTRL -> VIEW : add_log_entry("SmartSort started")
+deactivate APP
+
+U -> VIEW : click Run Now
+VIEW -> CTRL : on_run_now()
+CTRL -> CFG : get(monitoring.target_directory)
+alt invalid folder
+	CTRL -> VIEW : add_log_entry("Please select a valid folder first.")
+else valid folder
+	CTRL -> VIEW : add_log_entry("Running manual sort...")
+	CTRL -> SORT : sort_directory(folder)
+	loop each top-level file in folder
+		SORT -> SORT : sort_file(file_path, folder)
+		SORT -> RE : categorize_file(filename)
+		alt category found
+			SORT -> SORT : skip if already inside category folder
+			SORT -> APP : file_service.create_directory(category_dir)
+			SORT -> APP : file_service.move_file(source, destination)
+			alt move success
+				SORT -> HIST : log_file_move(source,destination,"success")
+				SORT -> CTRL : on_progress("SUCCESS: ...")
+			else move failed
+				SORT -> CTRL : on_progress("FAILED: ...")
+			end
+		else category missing
+			SORT -> SORT : no-op for unmatched extension
+		end
+	end
+	CTRL -> UNDO : history availability check
+	CTRL -> VIEW : enable_undo_button(has_history)
+	CTRL -> VIEW : add_log_entry("Sort result: scanned=..., moved=..., failed=...")
+end
+
+newpage
+
+' ============================================================
+' VIEW 5 - MONITORING, WATCHER EVENTS, DEBOUNCE, UNDO
+' ============================================================
+
+title SmartSort - Real-time Monitoring, Debounce, and Undo Sequence
+
+actor User as UU
+participant "MainWindow" as VW
+participant "ApplicationController" as AC
+participant "ConfigManager" as CM
+participant "DirectoryWatcher" as DW
+participant "SmartSortEventHandler" as EH
+participant "watchdog.Observer" as OBS
+participant "TaskScheduler" as TS
+participant "SortingService" as SS
+participant "RuleEngine" as RG
+participant "FileService" as FS
+participant "SafetyChecks" as SC
+participant "HistoryManager" as HM
+participant "UndoManager" as UM
+
+UU -> VW : click Start Monitoring
+VW -> AC : on_start_monitoring()
+AC -> CM : get(target_directory, recursive, debounce, interval)
+AC -> DW : __init__(callbacks, recursive, debounce)
+AC -> DW : start_watching()
+DW -> EH : create handler with debounce timers
+DW -> OBS : schedule(path, recursive)
+DW -> OBS : start()
+DW --> AC : True
+AC -> TS : update_interval(interval)
+AC -> TS : start(_run_sort_pass, "Periodic sorting")
+AC -> CM : set(monitoring.enabled=True); save_config()
+AC -> VW : set_monitoring_status(True)
+AC -> VW : add_log_entry("Monitoring started.")
+
+group File created or modified event path
+	OBS -> EH : on_created/on_modified(event)
+	EH -> EH : _schedule_processing(event)
+	EH -> EH : cancel previous timer for same path if alive
+	EH -> EH : start Timer(debounce_time, on_file_created)
+	... after debounce timeout ...
+	EH -> AC : _on_file_event(file_path)
+	AC -> CM : get(target_directory)
+	AC -> RG : get_all_categories()
+	alt file already in category output folder
+		AC -> AC : skip to prevent sort loops
+	else candidate file
+		AC -> SS : sort_file(file_path, root)
+		SS -> RG : categorize_file(file_name)
+		alt category found
+			SS -> FS : create_directory(category_dir)
+			SS -> FS : move_file(source,destination)
+			FS -> SC : check_file_safety(source)
+			FS -> SC : check_destination_safety(dest)
+			FS -> SC : check_disk_space(dest)
+			alt all checks pass + move succeeds
+				SS -> HM : log_file_move(...)
+				SS -> AC : progress SUCCESS
+				AC -> VW : enable_undo_button(True)
+			else failure
+				SS -> AC : progress FAILED
+			end
+		else no category
+			SS -> SS : ignore unmatched extension
+		end
+	end
+end
+
+group Periodic scheduler pass
+	TS -> AC : _run_sort_pass() on interval thread
+	AC -> SS : sort_directory(target_directory)
+	SS -> AC : (total,moved,failed)
+	AC -> VW : add_log_entry(result summary)
+end
+
+group File deleted event path
+	OBS -> EH : on_deleted(event)
+	EH -> EH : cancel pending timer for same path
+	EH -> AC : _on_file_deleted(file_path)
+	AC -> VW : add_log_entry("File removed: <name>")
+end
+
+group Undo last action
+	UU -> VW : click Undo Last Action
+	VW -> AC : on_undo()
+	AC -> UM : undo_last_action()
+	UM -> HM : undo_last_action() -> Action?
+	alt no history
+		UM --> AC : (False, "No actions to undo")
+		AC -> VW : add_log_entry("No actions to undo.")
+		AC -> VW : enable_undo_button(False)
+	else move action returned
+		UM -> UM : _undo_move(action)
+		UM -> FS : (dependency context only)
+		UM -> UM : shutil.move(destination -> source)
+		UM --> AC : (True, "Undid move ...")
+		AC -> VW : add_log_entry(message)
+		AC -> VW : enable_undo_button(history_not_empty)
+	end
+end
+
+group Stop monitoring and shutdown
+	UU -> VW : click Stop Monitoring / Exit
+	VW -> AC : on_stop_monitoring() / shutdown()
+	AC -> TS : stop()
+	AC -> DW : stop_watching()
+	DW -> EH : stop() timers
+	DW -> OBS : stop(); join(timeout=5)
+	AC -> CM : set(monitoring.enabled=False?) + save_config()
+	AC -> VW : set_monitoring_status(False)
+end
+
+newpage
+
+' ============================================================
+' VIEW 6 - MONITORING STATE MODEL
+' ============================================================
+
+title SmartSort - Monitoring Lifecycle State Machine
+
+[*] --> Idle : app startup complete
+
+state Idle {
+	note right
+		Preconditions:
+		- monitoring disabled
+		- watcher None
+		- scheduler stopped
+	end note
+}
+
+Idle --> ValidatingTarget : Start Monitoring
+
+state ValidatingTarget {
+	[*] --> CheckFolder
+	CheckFolder --> InvalidTarget : folder missing / invalid
+	CheckFolder --> PrepareServices : folder valid
+}
+
+ValidatingTarget --> Idle : InvalidTarget / log + status inactive
+ValidatingTarget --> MonitoringActive : PrepareServices / watcher+scheduler started
+
+state MonitoringActive {
+	[*] --> Watching
+	Watching --> Debouncing : created/modified event
+	Debouncing --> SortingSingle : timer fires callback
+	SortingSingle --> Watching : done
+	Watching --> Watching : deleted event / log removal
+	Watching --> PeriodicPass : scheduler tick
+	PeriodicPass --> Watching : sort_directory completed
+}
+
+MonitoringActive --> Idle : Stop Monitoring
+MonitoringActive --> ShuttingDown : Exit App
+ShuttingDown --> [*] : watcher/scheduler stopped
+
+note bottom
+	Additional cross-cutting transitions:
+	- Settings save while active updates scheduler interval in-place.
+	- Undo action available whenever history has records.
+	- UI updates are dispatched via MainWindow.dispatch_to_ui.
+end note
+
+newpage
+
+' ============================================================
+' VIEW 7 - DATA ARTIFACTS AND KEY SCHEMAS
+' ============================================================
+
+title SmartSort - Persistent Data Contracts (Config, History, Logs)
+
+class "src/config.json" as cfg_json {
+	+version: str
+	+application.name: str
+	+application.auto_start: bool
+	+monitoring.enabled: bool
+	+monitoring.target_directory: str
+	+monitoring.recursive: bool
+	+monitoring.monitor_interval_seconds: int
+	+monitoring.debounce_timeout_seconds: int
+	+scheduling.enabled: bool
+	+scheduling.interval_minutes: int
+	+categories: Dict[str, List[str]]
+	+custom_rules: list
+	+safety.*
+	+ui.*
+}
+
+class "ConfigManager default fallback" as cfg_default {
+	+monitoring.interval_seconds (legacy key)
+	+categories: {}
+	+custom_rules: []
+}
+
+class "src/history.json" as history_json {
+	+[Action]
+	+Action.id: UUID
+	+Action.timestamp: ISO 8601
+	+Action.action_type: move|copy|delete
+	+Action.source_path: str
+	+Action.destination_path: str
+	+Action.status: str
+}
+
+class "logs/smartsort_<timestamp>.log" as logs_schema {
+	+%(asctime)s - %(name)s - %(levelname)s - %(message)s
+}
+
+class "History retention" as hist_policy {
+	+MAX_RECORDS = 100
+	+trim strategy: keep newest N
+}
+
+cfg_json --> cfg_default : fallback if missing/corrupt
+history_json --> hist_policy
+
+note right of cfg_json
+	Observed key inconsistency risk:
+	- runtime expects monitoring.monitor_interval_seconds
+	- defaults provide monitoring.interval_seconds
+	Actual config.json currently includes monitor_interval_seconds,
+	so runtime behavior is stable unless regenerated solely from defaults.
+end note
+
+note right of history_json
+	Undo flow pops latest Action from history.
+	If rollback fails, action is re-added to history.
+end note
+
+@enduml

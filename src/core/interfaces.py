@@ -1,0 +1,37 @@
+"""
+Core interfaces for decoupling business logic from UI implementations.
+"""
+
+from __future__ import annotations
+
+from typing import Callable, Protocol
+
+
+class SmartSortView(Protocol):
+    """UI contract used by the application controller."""
+
+    def register_handlers(
+        self,
+        on_select_folder: Callable[[], None],
+        on_start_monitoring: Callable[[], None],
+        on_stop_monitoring: Callable[[], None],
+        on_run_now: Callable[[], None],
+        on_settings: Callable[[], None],
+        on_undo: Callable[[], None],
+    ) -> None:
+        """Bind UI actions to controller handlers."""
+
+    def set_folder_path(self, folder_path: str) -> None:
+        """Render the selected folder path."""
+
+    def set_monitoring_status(self, active: bool) -> None:
+        """Render monitoring status."""
+
+    def add_log_entry(self, message: str) -> None:
+        """Append an activity line to the UI log."""
+
+    def enable_undo_button(self, enable: bool = True) -> None:
+        """Enable or disable the undo action."""
+
+    def dispatch_to_ui(self, callback: Callable[[], None]) -> None:
+        """Marshal a callback onto the UI thread."""

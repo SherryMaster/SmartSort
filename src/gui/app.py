@@ -14,10 +14,13 @@ if __package__ in (None, ""):
 from gui.main_window import MainWindow
 from gui.settings_dialog import SettingsDialog
 from utils.config_manager import ConfigManager
+from utils.exception_handler import handle_errors
 from utils.history_manager import HistoryManager
-from utils.exception_handler import handle_errors, ConfigurationError
+from core.application_controller import ApplicationController
 from core.rule_engine import RuleEngine
 from core.file_service import FileService
+from core.sorting_service import SortingService
+from core.undo_manager import UndoManager
 
 logger = logging.getLogger(__name__)
 
@@ -30,63 +33,39 @@ class SmartSortApp:
         self.history_mgr = HistoryManager()
         self.file_service = FileService()
         self.rule_engine = RuleEngine(self.config_mgr.get("categories", {}))
-        
+
+        self.sorting_service = SortingService(
+            rule_engine=self.rule_engine,
+            file_service=self.file_service,
+            history_manager=self.history_mgr,
+        )
+        self.undo_mgr = UndoManager(self.history_mgr, self.file_service)
+
         self.main_window = MainWindow()
-        
+
+        self.controller = ApplicationController(
+            view=self.main_window,
+            config_manager=self.config_mgr,
+            sorting_service=self.sorting_service,
+            undo_manager=self.undo_mgr,
+        )
+
         self._connect_signals()
+        self.main_window.exit_btn.configure(command=self._on_close)
+        self.main_window.window.protocol("WM_DELETE_WINDOW", self._on_close)
     
     def _connect_signals(self):
         """Connect GUI signals to application logic."""
+        self.controller.initialize()
         self.main_window.on_select_folder = self.on_select_folder
-        self.main_window.on_start_monitoring = self.on_start_monitoring
-        self.main_window.on_stop_monitoring = self.on_stop_monitoring
-        self.main_window.on_run_now = self.on_run_now
         self.main_window.on_settings = self.on_settings
-        self.main_window.on_undo = self.on_undo
     
     def on_select_folder(self):
         """Handle folder selection."""
         folder = filedialog.askdirectory(title="Select Folder to Monitor")
         if folder:
-            self.config_mgr.set("monitoring.target_directory", folder)
-            self.config_mgr.save_config()
-            self.main_window.set_folder_path(folder)
-            self.main_window.add_log_entry(f"Folder selected: {folder}")
+            self.controller.set_selected_folder(folder)
             logger.info(f"Folder selected: {folder}")
-    
-    @handle_errors()
-    def on_start_monitoring(self):
-        """Handle starting the monitoring process."""
-        folder = self.config_mgr.get("monitoring.target_directory", "")
-        if not folder:
-            self.main_window.add_log_entry("❌ Please select a folder first.")
-            logger.warning("Start monitoring failed: No folder selected.")
-            return
-        
-        self.config_mgr.set("monitoring.enabled", True)
-        self.config_mgr.save_config()
-        self.main_window.add_log_entry("📁 Monitoring started...")
-        logger.info("Monitoring started.")
-    
-    @handle_errors()
-    def on_stop_monitoring(self):
-        """Handle stopping the monitoring process."""
-        self.config_mgr.set("monitoring.enabled", False)
-        self.config_mgr.save_config()
-        self.main_window.add_log_entry("🛑 Monitoring stopped.")
-        logger.info("Monitoring stopped.")
-    
-    @handle_errors()
-    def on_run_now(self):
-        """Handle running the sorting process immediately."""
-        folder = self.config_mgr.get("monitoring.target_directory", "")
-        if not folder:
-            self.main_window.add_log_entry("❌ Please select a folder first.")
-            logger.warning("Run now failed: No folder selected.")
-            return
-        
-        self.main_window.add_log_entry("⚡ Running sorting process...")
-        logger.info("Running sorting process...")
     
     @handle_errors()
     def on_settings(self):
@@ -96,35 +75,15 @@ class SmartSortApp:
     
     def _on_settings_saved(self, new_config):
         """Handle saving settings from the dialog."""
-        try:
-            self.config_mgr.config = new_config
-            if not self.config_mgr.save_config():
-                raise ConfigurationError("Failed to persist updated settings")
-            self.main_window.add_log_entry("✅ Settings saved.")
-        except ConfigurationError as e:
-            self.main_window.add_log_entry(f"❌ Error saving settings: {str(e)}")
-            logger.error(f"Error saving settings: {str(e)}")
+        self.controller.apply_settings(new_config)
     
-    @handle_errors()
-    def on_undo(self):
-        """Handle undoing the last sorting action."""
-        from src.core.undo_manager import UndoManager
-
-        undo_mgr = UndoManager(self.history_mgr, self.file_service)
-        success, message = undo_mgr.undo_last_action()
-        
-        if success:
-            self.main_window.add_log_entry(f"↩️ Undid action: {message}")
-        else:
-            self.main_window.add_log_entry("❌ No actions to undo.")
+    def _on_close(self):
+        """Gracefully stop background workers before exiting."""
+        self.controller.shutdown()
+        self.main_window.window.destroy()
     
     def run(self):
         """Start the application."""
-        last_folder = self.config_mgr.get("monitoring.target_directory", "")
-        if last_folder:
-            self.main_window.set_folder_path(last_folder)
-
-        self.main_window.add_log_entry("🚀 SmartSort started")
         self.main_window.run()
 
 if __name__ == "__main__":

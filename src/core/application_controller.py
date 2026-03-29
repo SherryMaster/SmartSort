@@ -1,0 +1,214 @@
+"""
+Application orchestrator that coordinates monitoring, sorting, and undo operations.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Optional
+
+from core.interfaces import SmartSortView
+from core.scheduler import TaskScheduler
+from core.sorting_service import SortingService
+from core.undo_manager import UndoManager
+from core.watcher import DirectoryWatcher
+from utils.config_manager import ConfigManager
+
+logger = logging.getLogger(__name__)
+
+
+class ApplicationController:
+    """Coordinates app workflows independently from the concrete UI toolkit."""
+
+    def __init__(
+        self,
+        view: SmartSortView,
+        config_manager: ConfigManager,
+        sorting_service: SortingService,
+        undo_manager: UndoManager,
+    ) -> None:
+        self.view = view
+        self.config = config_manager
+        self.sorting = sorting_service
+        self.undo = undo_manager
+
+        self.watcher: Optional[DirectoryWatcher] = None
+        self.scheduler = TaskScheduler(
+            interval_seconds=int(self.config.get("monitoring.monitor_interval_seconds", 5))
+        )
+
+        self.sorting.on_progress = self._on_sort_progress
+
+    def initialize(self) -> None:
+        """Initialize view bindings and startup state."""
+        self.view.register_handlers(
+            on_select_folder=self.on_select_folder,
+            on_start_monitoring=self.on_start_monitoring,
+            on_stop_monitoring=self.on_stop_monitoring,
+            on_run_now=self.on_run_now,
+            on_settings=self.on_settings,
+            on_undo=self.on_undo,
+        )
+
+        last_folder = self.config.get("monitoring.target_directory", "")
+        if last_folder:
+            self.view.set_folder_path(last_folder)
+
+        self._set_undo_enabled(False)
+        self._log("SmartSort started")
+
+        if self.config.get("application.auto_start", False) and last_folder:
+            self.on_start_monitoring()
+
+    def on_select_folder(self) -> None:
+        """UI callback set externally by the app shell to keep this controller toolkit-agnostic."""
+        # The app shell is expected to call set_selected_folder after user picks a folder.
+        self._log("Use folder picker from app shell to set target directory.")
+
+    def set_selected_folder(self, folder_path: str) -> None:
+        """Apply selected folder path from UI shell."""
+        if not folder_path:
+            return
+
+        self.config.set("monitoring.target_directory", folder_path)
+        self.config.save_config()
+        self.view.set_folder_path(folder_path)
+        self._log(f"Folder selected: {folder_path}")
+
+    def on_start_monitoring(self) -> None:
+        folder = self.config.get("monitoring.target_directory", "")
+        if not self._is_valid_target(folder):
+            self._log("Please select a valid folder first.")
+            self.view.set_monitoring_status(False)
+            return
+
+        debounce = float(self.config.get("monitoring.debounce_timeout_seconds", 2))
+        recursive = bool(self.config.get("monitoring.recursive", False))
+
+        self._stop_scheduler_if_running()
+        self._stop_watcher_if_running()
+
+        self.watcher = DirectoryWatcher(
+            watch_directory=folder,
+            on_file_created=self._on_file_event,
+            on_file_deleted=self._on_file_deleted,
+            recursive=recursive,
+            debounce_time=debounce,
+        )
+
+        if not self.watcher.start_watching():
+            self._log("Failed to start monitoring.")
+            self.view.set_monitoring_status(False)
+            return
+
+        self.scheduler.update_interval(int(self.config.get("monitoring.monitor_interval_seconds", 5)))
+        self.scheduler.start(self._run_sort_pass, "Periodic sorting")
+
+        self.config.set("monitoring.enabled", True)
+        self.config.save_config()
+
+        self.view.set_monitoring_status(True)
+        self._log("Monitoring started.")
+
+    def on_stop_monitoring(self) -> None:
+        self._stop_scheduler_if_running()
+        self._stop_watcher_if_running()
+
+        self.config.set("monitoring.enabled", False)
+        self.config.save_config()
+
+        self.view.set_monitoring_status(False)
+        self._log("Monitoring stopped.")
+
+    def on_run_now(self) -> None:
+        folder = self.config.get("monitoring.target_directory", "")
+        if not self._is_valid_target(folder):
+            self._log("Please select a valid folder first.")
+            return
+
+        self._log("Running manual sort...")
+        self._run_sort_pass()
+
+    def on_settings(self) -> None:
+        # The app shell owns rendering settings UI and should call apply_settings().
+        self._log("Open settings from app shell.")
+
+    def apply_settings(self, config_data: dict) -> None:
+        """Apply updated config from settings dialog."""
+        self.config.config = config_data
+        if not self.config.save_config():
+            self._log("Failed to save settings.")
+            return
+
+        interval = int(self.config.get("monitoring.monitor_interval_seconds", 5))
+        self.scheduler.update_interval(interval)
+        self._log("Settings saved.")
+
+    def on_undo(self) -> None:
+        success, message = self.undo.undo_last_action()
+        if success:
+            self._log(message)
+            self._set_undo_enabled(bool(self.undo.history.history))
+            return
+
+        self._log("No actions to undo.")
+        self._set_undo_enabled(False)
+
+    def shutdown(self) -> None:
+        """Gracefully stop background services before app exit."""
+        self._stop_scheduler_if_running()
+        self._stop_watcher_if_running()
+
+    def _run_sort_pass(self) -> None:
+        folder = self.config.get("monitoring.target_directory", "")
+        if not self._is_valid_target(folder):
+            return
+
+        total, moved, failed = self.sorting.sort_directory(folder)
+        self._set_undo_enabled(bool(self.undo.history.history))
+        self._log(f"Sort result: scanned={total}, moved={moved}, failed={failed}")
+
+    def _on_file_event(self, file_path: str) -> None:
+        folder = self.config.get("monitoring.target_directory", "")
+        if not self._is_valid_target(folder):
+            return
+
+        try:
+            root = Path(folder)
+            candidate = Path(file_path)
+            # Skip category output folders to avoid loops.
+            if candidate.parent.name in self.sorting.rule_engine.get_all_categories():
+                return
+
+            sorted_ok, failed = self.sorting.sort_file(file_path, str(root))
+            if sorted_ok:
+                self._set_undo_enabled(True)
+            elif failed:
+                self._log(f"Failed to sort event file: {candidate.name}")
+        except Exception as exc:
+            logger.error(f"Failed processing watcher event for {file_path}: {exc}")
+
+    def _on_file_deleted(self, file_path: str) -> None:
+        self._log(f"File removed: {Path(file_path).name}")
+
+    def _on_sort_progress(self, message: str) -> None:
+        self._log(message)
+
+    def _stop_watcher_if_running(self) -> None:
+        if self.watcher and self.watcher.is_active():
+            self.watcher.stop_watching()
+        self.watcher = None
+
+    def _stop_scheduler_if_running(self) -> None:
+        if self.scheduler.is_running:
+            self.scheduler.stop()
+
+    def _is_valid_target(self, folder: str) -> bool:
+        return bool(folder) and Path(folder).exists() and Path(folder).is_dir()
+
+    def _log(self, message: str) -> None:
+        self.view.dispatch_to_ui(lambda: self.view.add_log_entry(message))
+
+    def _set_undo_enabled(self, enabled: bool) -> None:
+        self.view.dispatch_to_ui(lambda: self.view.enable_undo_button(enabled))

@@ -4,6 +4,7 @@ Main Application Window - CustomTkinter based GUI.
 
 import customtkinter as ctk
 import logging
+from typing import Callable
 
 logger = logging.getLogger(__name__)
 
@@ -17,8 +18,6 @@ class MainWindow:
         self.window.geometry(f"{width}x{height}")
         self.window.minsize(800, 500)
         
-        from typing import Callable
-
         self.on_select_folder: Callable | None = None
         self.on_start_monitoring: Callable | None = None
         self.on_stop_monitoring: Callable | None = None
@@ -150,11 +149,9 @@ class MainWindow:
         if self.monitoring_active:
             if self.on_stop_monitoring:
                 self.on_stop_monitoring()
-            self.set_monitoring_status(False)
         else:
             if self.on_start_monitoring:
                 self.on_start_monitoring()
-            self.set_monitoring_status(True)
     
     def _on_run_now_clicked(self) -> None:
         """Handle the Run Now button click."""
@@ -192,6 +189,27 @@ class MainWindow:
         self.log_textbox.insert("end", f"{message}\n")
         self.log_textbox.see("end")
         self.log_textbox.configure(state="disabled")
+
+    def dispatch_to_ui(self, callback: Callable[[], None]) -> None:
+        """Dispatch callback on UI event loop for thread safety."""
+        self.window.after(0, callback)
+
+    def register_handlers(
+        self,
+        on_select_folder: Callable[[], None],
+        on_start_monitoring: Callable[[], None],
+        on_stop_monitoring: Callable[[], None],
+        on_run_now: Callable[[], None],
+        on_settings: Callable[[], None],
+        on_undo: Callable[[], None],
+    ) -> None:
+        """Register controller callbacks for all UI actions."""
+        self.on_select_folder = on_select_folder
+        self.on_start_monitoring = on_start_monitoring
+        self.on_stop_monitoring = on_stop_monitoring
+        self.on_run_now = on_run_now
+        self.on_settings = on_settings
+        self.on_undo = on_undo
     
     def enable_undo_button(self, enable: bool = True):
         """Enable/disable undo button."""

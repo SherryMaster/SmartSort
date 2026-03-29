@@ -4,7 +4,11 @@ import logging
 from pathlib import Path
 from typing import Tuple, Optional
 from datetime import datetime
-from src.utils.exception_handler import ErrorRecovery, FileOperationError
+
+try:
+    from src.utils.exception_handler import ErrorRecovery, FileOperationError
+except ModuleNotFoundError:
+    from utils.exception_handler import ErrorRecovery, FileOperationError
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +71,10 @@ class FileService:
         try:
             
             # Import safety checks
-            from src.utils.safety_checks import SafetyChecks
+            try:
+                from src.utils.safety_checks import SafetyChecks
+            except ModuleNotFoundError:
+                from utils.safety_checks import SafetyChecks
 
             # Check file safety
             safe, warning = SafetyChecks.check_file_safety(source)
