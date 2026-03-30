@@ -142,6 +142,32 @@ class UndoManager:
         except Exception as e:
             return False, f"Failed to undo delete: {e}"
     
+    def get_last_action_description(self) -> Optional[str]:
+        """
+        Get a human-readable description of the last action without executing undo.
+        
+        This is used to display a confirmation dialog before the user confirms the undo.
+        
+        Returns:
+            Optional[str]: A description like "Moved 'file.txt' to 'Documents/'" 
+                          or None if no actions exist in history.
+        """
+        if not self.history.history:
+            return None
+        
+        action = self.history.history[-1]
+        source_name = Path(action.source_path).name
+        dest_name = Path(action.destination_path).name
+        
+        if action.action_type == "move":
+            return f"Moved '{source_name}' to '{dest_name}'"
+        elif action.action_type == "copy":
+            return f"Copied '{source_name}' to '{dest_name}'"
+        elif action.action_type == "delete":
+            return f"Deleted '{source_name}'"
+        else:
+            return f"{action.action_type.title()}: {source_name}"
+    
     def get_undo_history(self, limit: int = 20) -> List[str]:
         """
         Retrieve the undo history with an optional limit.

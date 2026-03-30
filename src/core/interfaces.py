@@ -18,6 +18,7 @@ class SmartSortView(Protocol):
         on_run_now: Callable[[], None],
         on_settings: Callable[[], None],
         on_undo: Callable[[], None],
+        on_view_logs: Callable[[], None],
     ) -> None:
         """Bind UI actions to controller handlers."""
 
@@ -32,6 +33,12 @@ class SmartSortView(Protocol):
 
     def enable_undo_button(self, enable: bool = True) -> None:
         """Enable or disable the undo action."""
+
+    def prompt_undo_confirmation(self, action_description: str, on_confirm: Callable[[], None]) -> None:
+        """Show undo confirmation dialog with action description and confirm callback."""
+
+    def show_log_viewer(self, log_entries: list) -> None:
+        """Show log viewer dialog with a list of log entries."""
 
     def dispatch_to_ui(self, callback: Callable[[], None]) -> None:
         """Marshal a callback onto the UI thread."""

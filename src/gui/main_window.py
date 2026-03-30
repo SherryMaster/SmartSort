@@ -6,6 +6,8 @@ import customtkinter as ctk
 import logging
 from typing import Callable
 
+from gui.dialogs import UndoConfirmDialog, LogViewerDialog
+
 logger = logging.getLogger(__name__)
 
 
@@ -45,6 +47,7 @@ class MainWindow:
         self.on_run_now: Callable | None = None
         self.on_settings: Callable | None = None
         self.on_undo: Callable | None = None
+        self.on_view_logs: Callable | None = None
 
         self.monitoring_active = False
 
@@ -162,6 +165,18 @@ class MainWindow:
             font=("Segoe UI", 12),
         )
         self.undo_btn.pack(fill="x", padx=16, pady=(0, 14))
+
+        self.view_logs_btn = ctk.CTkButton(
+            sidebar,
+            text="View History",
+            command=self._on_view_logs_clicked,
+            height=38,
+            corner_radius=10,
+            fg_color="#6366F1",
+            hover_color="#4F46E5",
+            font=("Segoe UI", 12),
+        )
+        self.view_logs_btn.pack(fill="x", padx=16, pady=(0, 14))
 
         tools_row = ctk.CTkFrame(sidebar, fg_color="transparent")
         tools_row.pack(fill="x", padx=16, pady=(0, 16))
@@ -287,6 +302,11 @@ class MainWindow:
         if self.on_undo:
             self.on_undo()
 
+    def _on_view_logs_clicked(self) -> None:
+        """Handle the View History button click."""
+        if self.on_view_logs:
+            self.on_view_logs()
+
     def set_folder_path(self, folder_path: str) -> None:
         """Update folder display label."""
         path_display = folder_path if len(folder_path) < 58 else f"...{folder_path[-55:]}"
@@ -337,6 +357,7 @@ class MainWindow:
         on_run_now: Callable[[], None],
         on_settings: Callable[[], None],
         on_undo: Callable[[], None],
+        on_view_logs: Callable[[], None],
     ) -> None:
         """Register controller callbacks for all UI actions."""
         self.on_select_folder = on_select_folder
@@ -345,11 +366,20 @@ class MainWindow:
         self.on_run_now = on_run_now
         self.on_settings = on_settings
         self.on_undo = on_undo
+        self.on_view_logs = on_view_logs
 
     def enable_undo_button(self, enable: bool = True):
         """Enable/disable undo button."""
         state = "normal" if enable else "disabled"
         self.undo_btn.configure(state=state)
+
+    def prompt_undo_confirmation(self, action_description: str, on_confirm: Callable[[], None]) -> None:
+        """Show undo confirmation dialog with action description and confirm callback."""
+        UndoConfirmDialog(self.window, action_description, on_confirm)
+
+    def show_log_viewer(self, log_entries: list) -> None:
+        """Show log viewer dialog with a list of log entries."""
+        LogViewerDialog(self.window, log_entries)
 
     def run(self) -> None:
         """Start the main event loop."""

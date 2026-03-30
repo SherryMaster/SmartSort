@@ -164,12 +164,12 @@ if __name__ == "__main__":
     # NOTE: comment out on of the examples below to test each dialog separately.
     
     # Example usage for undo confirm dialog
-    def dummy_undo_action():
-        print("Undo action executed!")
+    # def dummy_undo_action():
+    #     print("Undo action executed!")
         
-    root = ctk.CTk()
-    UndoConfirmDialog(root, "Moved 'example.txt' to 'Documents/'", dummy_undo_action)
-    root.mainloop()
+    # root = ctk.CTk()
+    # UndoConfirmDialog(root, "Moved 'example.txt' to 'Documents/'", dummy_undo_action)
+    # root.mainloop()
     
     # Example usage for log viewer dialog
     import random

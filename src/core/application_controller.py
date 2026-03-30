@@ -49,6 +49,7 @@ class ApplicationController:
             on_run_now=self.on_run_now,
             on_settings=self.on_settings,
             on_undo=self.on_undo,
+            on_view_logs=self.on_view_logs,
         )
 
         last_folder = self.config.get("monitoring.target_directory", "")
@@ -146,14 +147,34 @@ class ApplicationController:
         self._log("Settings saved.")
 
     def on_undo(self) -> None:
+        """Request undo confirmation from the view."""
+        # Get a preview of what will be undone
+        description = self.undo.get_last_action_description()
+        if description is None:
+            self._log("No actions to undo.")
+            self._set_undo_enabled(False)
+            return
+        
+        # Ask the view to show confirmation dialog with callback to execute undo
+        self.view.prompt_undo_confirmation(description, self._execute_undo)
+
+    def _execute_undo(self) -> None:
+        """Execute the undo operation after user confirms."""
         success, message = self.undo.undo_last_action()
         if success:
             self._log(message)
             self._set_undo_enabled(bool(self.undo.history.history))
             return
 
-        self._log("No actions to undo.")
+        self._log(message)
         self._set_undo_enabled(False)
+
+    def on_view_logs(self) -> None:
+        """Show the log viewer dialog with recent actions."""
+        log_entries = self.undo.get_undo_history(limit=50)
+        if not log_entries:
+            log_entries = ["No actions recorded yet."]
+        self.view.show_log_viewer(log_entries)
 
     def shutdown(self) -> None:
         """Gracefully stop background services before app exit."""
