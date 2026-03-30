@@ -9,6 +9,13 @@ import shutil
 from pathlib import Path
 from typing import Dict, Optional, Any
 
+try:
+    from src.utils.exception_handler import ConfigurationError
+    from src.utils.validators import Validators
+except ModuleNotFoundError:
+    from utils.exception_handler import ConfigurationError
+    from utils.validators import Validators
+
 logger = logging.getLogger(__name__)
 
 class ConfigManager:
@@ -29,6 +36,11 @@ class ConfigManager:
             if self.config_path.exists():
                 with self.config_path.open('r') as f:
                     config = json.load(f)
+
+                valid, message = Validators.validate_config_structure(config)
+                if not valid:
+                    raise ConfigurationError(f"Invalid config structure: {message}")
+
                 logger.info(f"Config loaded: {self.config_path}")
                 return config
             else:
@@ -58,6 +70,10 @@ class ConfigManager:
     def save_config(self) -> bool:
         """Save configuration to the JSON file with backup."""
         try:
+            valid, message = Validators.validate_config_structure(self.config)
+            if not valid:
+                raise ConfigurationError(f"Cannot save invalid config: {message}")
+
             if self.config_path.exists():
                 backup_path = Path(str(self.config_path) + ".backup")
                 shutil.copy2(self.config_path, backup_path)

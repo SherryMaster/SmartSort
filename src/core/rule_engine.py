@@ -3,6 +3,11 @@ import re
 from typing import List, Dict, Tuple, Optional
 from pathlib import Path
 
+try:
+    from src.utils.validators import Validators
+except ModuleNotFoundError:
+    from utils.validators import Validators
+
 logger = logging.getLogger(__name__)
 
 class Rule:
@@ -52,6 +57,16 @@ class RuleEngine:
         """Add extension based rule."""
         
         try:
+            valid_extension, extension_error = Validators.validate_extension(extension)
+            if not valid_extension:
+                logger.error(f"Rejected extension rule '{extension}': {extension_error}")
+                return False
+
+            valid_category, category_error = Validators.validate_category_name(category)
+            if not valid_category:
+                logger.error(f"Rejected category '{category}': {category_error}")
+                return False
+
             new_rule = Rule(pattern=extension, category=category, rule_type="extension")
             self.rules.append(new_rule)
             self.categories.add(category)

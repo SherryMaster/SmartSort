@@ -10,10 +10,14 @@ try:
     from src.core.file_service import FileService
     from src.core.rule_engine import RuleEngine
     from src.utils.history_manager import HistoryManager
+    from src.utils.safety_checks import SafetyChecks
+    from src.utils.validators import Validators
 except ModuleNotFoundError:
     from core.file_service import FileService
     from core.rule_engine import RuleEngine
     from utils.history_manager import HistoryManager
+    from utils.safety_checks import SafetyChecks
+    from utils.validators import Validators
 
 logger = logging.getLogger(__name__)
 
@@ -40,12 +44,19 @@ class SortingService:
         """
         
         try:
-            dir_path = Path(directory)
-            
-            # Input validation
-            if not dir_path.exists() or not dir_path.is_dir():
-                logger.error(f"Directory does not exist: {directory}")
+            valid, message = Validators.validate_directory_path(directory)
+            if not valid:
+                logger.error(f"Invalid sort directory: {message}")
+                self._safe_emit_progress(f"FAILED: invalid directory ({message})")
                 return (0, 0, 0)
+
+            safe, warning = SafetyChecks.check_destination_safety(directory)
+            if not safe:
+                logger.error(f"Blocked sort for unsafe directory '{directory}': {warning}")
+                self._safe_emit_progress(f"FAILED: unsafe directory ({warning})")
+                return (0, 0, 0)
+
+            dir_path = Path(directory)
             
             total_files = 0
             sorted_files = 0
@@ -81,7 +92,22 @@ class SortingService:
                 logger.debug(f"Skipping non-file path: {file_path}")
                 return False, False
 
+            file_valid, file_error = Validators.validate_file_path(file_path)
+            if not file_valid:
+                logger.error(f"Invalid file path '{file_path}': {file_error}")
+                return False, True
+
             target_root = Path(base_directory) if base_directory else source.parent
+
+            target_valid, target_error = Validators.validate_directory_path(str(target_root))
+            if not target_valid:
+                logger.error(f"Invalid target root '{target_root}': {target_error}")
+                return False, True
+
+            safe, warning = SafetyChecks.check_destination_safety(str(target_root))
+            if not safe:
+                logger.error(f"Blocked unsafe target root '{target_root}': {warning}")
+                return False, True
 
             # Skip files already inside a known category folder.
             if source.parent.name in self.rule_engine.get_all_categories():

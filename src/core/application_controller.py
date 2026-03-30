@@ -14,6 +14,9 @@ from core.sorting_service import SortingService
 from core.undo_manager import UndoManager
 from core.watcher import DirectoryWatcher
 from utils.config_manager import ConfigManager
+from utils.exception_handler import handle_errors
+from utils.safety_checks import SafetyChecks
+from utils.validators import Validators
 
 logger = logging.getLogger(__name__)
 
@@ -73,15 +76,33 @@ class ApplicationController:
         if not folder_path:
             return
 
+        valid, message = Validators.validate_directory_path(folder_path)
+        if not valid:
+            self._log(f"Invalid folder: {message}")
+            return
+
+        safe, warning = SafetyChecks.check_destination_safety(folder_path)
+        if not safe:
+            self._log(f"Folder blocked by safety checks: {warning}")
+            return
+
         self.config.set("monitoring.target_directory", folder_path)
         self.config.save_config()
         self.view.set_folder_path(folder_path)
         self._log(f"Folder selected: {folder_path}")
 
+    @handle_errors(default_return=None)
     def on_start_monitoring(self) -> None:
         folder = self.config.get("monitoring.target_directory", "")
-        if not self._is_valid_target(folder):
-            self._log("Please select a valid folder first.")
+        valid, message = Validators.validate_directory_path(folder)
+        if not valid:
+            self._log(f"Please select a valid folder first: {message}")
+            self.view.set_monitoring_status(False)
+            return
+
+        safe, warning = SafetyChecks.check_destination_safety(folder)
+        if not safe:
+            self._log(f"Monitoring blocked: {warning}")
             self.view.set_monitoring_status(False)
             return
 
@@ -123,10 +144,17 @@ class ApplicationController:
         self.view.set_monitoring_status(False)
         self._log("Monitoring stopped.")
 
+    @handle_errors(default_return=None)
     def on_run_now(self) -> None:
         folder = self.config.get("monitoring.target_directory", "")
-        if not self._is_valid_target(folder):
-            self._log("Please select a valid folder first.")
+        valid, message = Validators.validate_directory_path(folder)
+        if not valid:
+            self._log(f"Please select a valid folder first: {message}")
+            return
+
+        safe, warning = SafetyChecks.check_destination_safety(folder)
+        if not safe:
+            self._log(f"Manual sort blocked: {warning}")
             return
 
         self._log("Running manual sort...")
@@ -136,8 +164,21 @@ class ApplicationController:
         # The app shell owns rendering settings UI and should call apply_settings().
         self._log("Open settings from app shell.")
 
+    @handle_errors(default_return=None)
     def apply_settings(self, config_data: dict) -> None:
         """Apply updated config from settings dialog."""
+        valid, message = Validators.validate_config_structure(config_data)
+        if not valid:
+            self._log(f"Settings rejected: {message}")
+            return
+
+        monitor_dir = config_data.get("monitoring", {}).get("target_directory", "")
+        if monitor_dir:
+            safe, warning = SafetyChecks.check_destination_safety(monitor_dir)
+            if not safe:
+                self._log(f"Settings rejected: target directory blocked ({warning})")
+                return
+
         self.config.config = config_data
         if not self.config.save_config():
             self._log("Failed to save settings.")
@@ -227,7 +268,12 @@ class ApplicationController:
             self.scheduler.stop()
 
     def _is_valid_target(self, folder: str) -> bool:
-        return bool(folder) and Path(folder).exists() and Path(folder).is_dir()
+        valid, _ = Validators.validate_directory_path(folder)
+        if not valid:
+            return False
+
+        safe, _ = SafetyChecks.check_destination_safety(folder)
+        return safe
 
     def _log(self, message: str) -> None:
         self.view.dispatch_to_ui(lambda: self.view.add_log_entry(message))

@@ -7,7 +7,7 @@
     "run_on_startup": false
   },
   "monitoring": {
-    "enabled": true,
+    "enabled": false,
     "target_directory": "C:/Users/Sherry/Desktop/test export",
     "recursive": false,
     "monitor_interval_seconds": 5,
