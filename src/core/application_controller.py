@@ -56,7 +56,8 @@ class ApplicationController:
         if last_folder:
             self.view.set_folder_path(last_folder)
 
-        self._set_undo_enabled(False)
+        has_undo_actions = self.undo.get_last_action_description() is not None
+        self._set_undo_enabled(has_undo_actions)
         self._log("SmartSort started")
 
         if self.config.get("application.auto_start", False) and last_folder:

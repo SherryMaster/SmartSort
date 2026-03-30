@@ -32,6 +32,20 @@ class UndoConfirmDialog:
         dialog.resizable(False, False)
         dialog.configure(fg_color=COLORS["bg"])
 
+        dialog.transient(parent)
+        dialog.lift()
+        dialog.grab_set()
+        dialog.focus_force()
+
+        def _close_dialog():
+            try:
+                dialog.grab_release()
+            except Exception:
+                pass
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_dialog)
+        
         frame = ctk.CTkFrame(
             dialog,
             fg_color=COLORS["surface"],
@@ -71,9 +85,11 @@ class UndoConfirmDialog:
             height=36,
             corner_radius=10,
             font=("Segoe UI", 12, "bold"),
-            command=lambda: self._confirm(dialog, on_confirm)
+            command=lambda: self._confirm(_close_dialog, on_confirm)
         )
         confirm_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        
+        dialog.after(10, confirm_btn.focus_set)
 
         cancel_btn = ctk.CTkButton(
             button_frame,
@@ -83,26 +99,40 @@ class UndoConfirmDialog:
             height=36,
             corner_radius=10,
             font=("Segoe UI", 12),
-            command=dialog.destroy
+            command=_close_dialog
         )
         cancel_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
     
-    def _confirm(self, dialog, callback):
+    def _confirm(self, close_dialog, callback):
         """Handle confirm."""
         self.result = True
         if callback:
             callback()
-        dialog.destroy()
+        close_dialog()
 
 class LogViewerDialog:
     """Dialog for viewing detailed logs."""
-
+    
     def __init__(self, parent, log_entries: list):
         """Initialize log viewer dialog."""
         dialog = ctk.CTkToplevel(parent)
         dialog.title("Action History")
         dialog.geometry("760x520")
         dialog.configure(fg_color=COLORS["bg"])
+        
+        dialog.transient(parent)
+        dialog.lift()
+        dialog.grab_set()
+        dialog.focus_force()
+
+        def _close_dialog():
+            try:
+                dialog.grab_release()
+            except Exception:
+                pass
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_dialog)
 
         main = ctk.CTkFrame(
             dialog,
@@ -149,7 +179,7 @@ class LogViewerDialog:
         close_btn = ctk.CTkButton(
             main,
             text="Close",
-            command=dialog.destroy,
+            command=_close_dialog,
             fg_color=COLORS["primary"],
             hover_color=COLORS["primary_hover"],
             height=36,
@@ -157,6 +187,8 @@ class LogViewerDialog:
             font=("Segoe UI", 12),
         )
         close_btn.pack(anchor="e", padx=14, pady=(0, 14))
+        
+        dialog.after(10, close_btn.focus_set)
 
 
 if __name__ == "__main__":

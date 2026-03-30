@@ -157,12 +157,12 @@ class UndoManager:
         
         action = self.history.history[-1]
         source_name = Path(action.source_path).name
-        dest_name = Path(action.destination_path).name
+        dest_path = action.destination_path
         
         if action.action_type == "move":
-            return f"Moved '{source_name}' to '{dest_name}'"
+            return f"Moved '{source_name}' to '{dest_path}'"
         elif action.action_type == "copy":
-            return f"Copied '{source_name}' to '{dest_name}'"
+            return f"Copied '{source_name}' to '{dest_path}'"
         elif action.action_type == "delete":
             return f"Deleted '{source_name}'"
         else:

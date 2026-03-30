@@ -50,6 +50,7 @@ class SettingsDialog:
         
         
         self._build_ui()
+        self.dialog.after(10, self.monitor_interval_entry.focus_set)
     
     def _build_ui(self):
         """Build the user interface for the settings dialog."""
@@ -121,7 +122,7 @@ class SettingsDialog:
             text_color=self.COLORS["text"],
         ).pack(side="left", pady=4)
 
-        monitor_interval_entry = ctk.CTkEntry(
+        self.monitor_interval_entry = ctk.CTkEntry(
             monitor_interval_frame,
             textvariable=self.interval_var,
             placeholder_text="e.g. 5",
@@ -133,7 +134,7 @@ class SettingsDialog:
             text_color=self.COLORS["text"],
             font=("Segoe UI", 12),
         )
-        monitor_interval_entry.pack(side="right", pady=4)
+        self.monitor_interval_entry.pack(side="right", pady=4)
 
         ctk.CTkLabel(
             self.form_frame,
@@ -187,15 +188,15 @@ class SettingsDialog:
             try:
                 interval_value = int(interval_value_text)
             except ValueError:
-                messagebox.showerror("Invalid Input", "Monitoring interval must be a whole number.")
+                messagebox.showerror("Invalid Input", "Monitoring interval must be a whole number.", parent=self.dialog)
                 return
 
             if interval_value <= 0:
-                messagebox.showerror("Invalid Input", "Monitoring interval must be greater than 0.")
+                messagebox.showerror("Invalid Input", "Monitoring interval must be greater than 0.", parent=self.dialog)
                 return
 
             if interval_value > 3600:
-                messagebox.showerror("Invalid Input", "Monitoring interval must be 3600 seconds or less.")
+                messagebox.showerror("Invalid Input", "Monitoring interval must be 3600 seconds or less.", parent=self.dialog)
                 return
 
             self.config["application"]["auto_start"] = auto_start_value
@@ -206,7 +207,7 @@ class SettingsDialog:
             
             self.dialog.destroy()
         except Exception as e:
-            messagebox.showerror("Error", f"An error occurred while saving settings: {str(e)}")
+            messagebox.showerror("Error", f"An error occurred while saving settings: {str(e)}", parent=self.dialog)
             logger.error("Error occurred while saving settings: %s", str(e))
         
     def _cancel(self):
