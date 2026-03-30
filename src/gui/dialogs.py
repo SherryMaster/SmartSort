@@ -5,6 +5,19 @@ Dialog Windows - Confirmation and info dialogs.
 import customtkinter as ctk
 from typing import Callable
 
+
+COLORS = {
+    "bg": "#F4F6F8",
+    "surface": "#FFFFFF",
+    "surface_alt": "#EDF2F7",
+    "primary": "#0F6CBD",
+    "primary_hover": "#0C568F",
+    "danger": "#C0392B",
+    "danger_hover": "#992D22",
+    "text": "#1F2A37",
+    "muted": "#5F6B7A",
+}
+
 class UndoConfirmDialog:
     """Confirmation dialog for undo operations."""
     
@@ -15,36 +28,64 @@ class UndoConfirmDialog:
 
         dialog = ctk.CTkToplevel(parent)
         dialog.title("Confirm Undo")
-        dialog.geometry("400x200")
+        dialog.geometry("440x240")
         dialog.resizable(False, False)
-        
-        # Message
-        msg_label = ctk.CTkLabel(
+        dialog.configure(fg_color=COLORS["bg"])
+
+        frame = ctk.CTkFrame(
             dialog,
-            text=f"Undo this action?\n\n{action_description}",
-            font=("Arial", 11)
+            fg_color=COLORS["surface"],
+            corner_radius=14,
+            border_width=1,
+            border_color="#D9E0E7",
         )
-        msg_label.pack(pady=20, padx=20)
-        
-        # Buttons
-        button_frame = ctk.CTkFrame(dialog)
-        button_frame.pack(pady=20)
+        frame.pack(fill="both", expand=True, padx=14, pady=14)
+
+        ctk.CTkLabel(
+            frame,
+            text="Undo Last Action",
+            font=("Segoe UI", 18, "bold"),
+            text_color=COLORS["text"],
+        ).pack(anchor="w", padx=16, pady=(14, 4))
+
+        msg_label = ctk.CTkLabel(
+            frame,
+            text=f"This will revert the following operation:\n\n{action_description}",
+            font=("Segoe UI", 12),
+            justify="left",
+            anchor="w",
+            text_color=COLORS["muted"],
+        )
+        msg_label.pack(fill="x", padx=16, pady=(0, 16))
+
+        button_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        button_frame.pack(fill="x", padx=16, pady=(0, 14))
+        button_frame.grid_columnconfigure(0, weight=1)
+        button_frame.grid_columnconfigure(1, weight=1)
 
         confirm_btn = ctk.CTkButton(
             button_frame,
             text="Undo",
-            fg_color="green",
+            fg_color=COLORS["primary"],
+            hover_color=COLORS["primary_hover"],
+            height=36,
+            corner_radius=10,
+            font=("Segoe UI", 12, "bold"),
             command=lambda: self._confirm(dialog, on_confirm)
         )
-        confirm_btn.pack(side="left", padx=5)
+        confirm_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
 
         cancel_btn = ctk.CTkButton(
             button_frame,
             text="Cancel",
-            fg_color="gray",
+            fg_color=COLORS["danger"],
+            hover_color=COLORS["danger_hover"],
+            height=36,
+            corner_radius=10,
+            font=("Segoe UI", 12),
             command=dialog.destroy
         )
-        cancel_btn.pack(side="left", padx=5)
+        cancel_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
     
     def _confirm(self, dialog, callback):
         """Handle confirm."""
@@ -60,29 +101,62 @@ class LogViewerDialog:
         """Initialize log viewer dialog."""
         dialog = ctk.CTkToplevel(parent)
         dialog.title("Action History")
-        dialog.geometry("600x400")
-    
-        # Title
-        title_label = ctk.CTkLabel(
+        dialog.geometry("760x520")
+        dialog.configure(fg_color=COLORS["bg"])
+
+        main = ctk.CTkFrame(
             dialog,
-            text="Recent Actions (Most Recent First)",
-            font=("Arial", 12, "bold")
+            fg_color=COLORS["surface"],
+            corner_radius=14,
+            border_width=1,
+            border_color="#D9E0E7",
         )
-        title_label.pack(pady=10)
+        main.pack(fill="both", expand=True, padx=18, pady=18)
 
-        # Text box with scrollbar
-        text_box = ctk.CTkTextbox(dialog, state="disabled")
-        text_box.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        title_label = ctk.CTkLabel(
+            main,
+            text="Recent Actions",
+            font=("Segoe UI", 18, "bold"),
+            text_color=COLORS["text"],
+        )
+        title_label.pack(anchor="w", padx=14, pady=(14, 2))
 
-        # Populate with entries
+        subtitle = ctk.CTkLabel(
+            main,
+            text="Most recent first",
+            font=("Segoe UI", 11),
+            text_color=COLORS["muted"],
+        )
+        subtitle.pack(anchor="w", padx=14, pady=(0, 10))
+
+        text_box = ctk.CTkTextbox(
+            main,
+            state="disabled",
+            fg_color="#F8FAFC",
+            border_width=1,
+            border_color="#DDE4EC",
+            text_color="#213547",
+            corner_radius=8,
+            font=("Consolas", 11),
+        )
+        text_box.pack(fill="both", expand=True, padx=14, pady=(0, 10))
+
         text_box.configure(state="normal")
         for entry in reversed(log_entries):
             text_box.insert("end", f"{entry}\n")
         text_box.configure(state="disabled")
 
-        # Close button
-        close_btn = ctk.CTkButton(dialog, text="Close", command=dialog.destroy)
-        close_btn.pack(pady=10)
+        close_btn = ctk.CTkButton(
+            main,
+            text="Close",
+            command=dialog.destroy,
+            fg_color=COLORS["primary"],
+            hover_color=COLORS["primary_hover"],
+            height=36,
+            corner_radius=10,
+            font=("Segoe UI", 12),
+        )
+        close_btn.pack(anchor="e", padx=14, pady=(0, 14))
 
 
 if __name__ == "__main__":

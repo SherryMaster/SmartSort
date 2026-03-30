@@ -5,7 +5,6 @@ Scheduler - Periodic task scheduling for automatic sorting.
 import logging
 import threading
 from typing import Callable, Optional
-import time
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +14,7 @@ class TaskScheduler:
         self.task = None
         self.is_running = False
         self._thread: Optional[threading.Thread] = None
+        self._stop_event = threading.Event()
     
     def start(self, task_func: Callable, task_name: str = "Task") -> bool:
         try:
@@ -22,6 +22,7 @@ class TaskScheduler:
                 logger.warning(f"Scheduler already running.")
                 return False
             
+            self._stop_event.clear()
             self.is_running = True
             self._thread = threading.Thread(
                 target=self._run_scheduler,
@@ -39,8 +40,13 @@ class TaskScheduler:
     def stop(self) -> bool:
         try:
             self.is_running = False
+            self._stop_event.set()
             if self._thread:
-                self._thread.join(timeout=5)
+                self._thread.join(timeout=1)
+                if self._thread.is_alive():
+                    logger.warning("Scheduler thread did not stop within 1 second.")
+                else:
+                    self._thread = None
             logger.info("Scheduler stopped.")
             return True
         except Exception as e:
@@ -57,11 +63,14 @@ class TaskScheduler:
         return True
     
     def _run_scheduler(self, task_func: Callable, task_name: str):
-        while self.is_running:
+        while not self._stop_event.is_set():
             try:
                 logger.debug(f"Executing scheduled task: {task_name}")
                 task_func()
             except Exception as e:
                 logger.error(f"Error executing task '{task_name}': {e}")
-            
-            time.sleep(self.interval_seconds)
+
+            if self._stop_event.wait(self.interval_seconds):
+                break
+
+        self.is_running = False

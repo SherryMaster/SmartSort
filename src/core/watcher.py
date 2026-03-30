@@ -147,7 +147,9 @@ class DirectoryWatcher:
 
             if self.observer:
                 self.observer.stop()
-                self.observer.join(timeout=5)
+                self.observer.join(timeout=1)
+                if self.observer.is_alive():
+                    logger.warning("Watcher observer did not stop within 1 second.")
                 self.observer = None
             self.event_handler = None
             

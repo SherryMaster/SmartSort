@@ -8,142 +8,261 @@ from typing import Callable
 
 logger = logging.getLogger(__name__)
 
+
 class MainWindow:
     """Main application window for SmartSort."""
-    
+
+    COLORS = {
+        "bg": "#F4F6F8",
+        "surface": "#FFFFFF",
+        "surface_alt": "#EDF2F7",
+        "primary": "#0F6CBD",
+        "primary_hover": "#0C568F",
+        "success": "#198754",
+        "success_hover": "#13663F",
+        "warning": "#B7791F",
+        "warning_hover": "#8C5E18",
+        "danger": "#C0392B",
+        "danger_hover": "#992D22",
+        "muted": "#5F6B7A",
+        "text": "#1F2A37",
+    }
+
     def __init__(self, width: int = 900, height: int = 600) -> None:
         """Initialize the main window."""
+        ctk.set_appearance_mode("light")
+        ctk.set_default_color_theme("blue")
+
         self.window = ctk.CTk()
-        self.window.title("SmartSort - File Organization Utility")
+        self.window.title("SmartSort")
         self.window.geometry(f"{width}x{height}")
-        self.window.minsize(800, 500)
-        
+        self.window.minsize(980, 620)
+        self.window.configure(fg_color=self.COLORS["bg"])
+
         self.on_select_folder: Callable | None = None
         self.on_start_monitoring: Callable | None = None
         self.on_stop_monitoring: Callable | None = None
         self.on_run_now: Callable | None = None
         self.on_settings: Callable | None = None
         self.on_undo: Callable | None = None
-        
+
         self.monitoring_active = False
-        
+
         self._build_ui()
-    
+
     def _build_ui(self):
         """Build the user interface."""
-        # Header frame
-        header_frame = ctk.CTkFrame(self.window)
-        header_frame.pack(side="top", fill="x", padx=10, pady=10)
+        shell = ctk.CTkFrame(self.window, fg_color="transparent")
+        shell.pack(fill="both", expand=True, padx=20, pady=20)
 
-        title_label = ctk.CTkLabel(
-            header_frame,
-            text="SmartSort - File Organization Utility",
-            font=("Arial", 18, "bold")
+        shell.grid_columnconfigure(0, weight=0)
+        shell.grid_columnconfigure(1, weight=1)
+        shell.grid_rowconfigure(0, weight=1)
+
+        self._build_sidebar(shell)
+        self._build_main_content(shell)
+
+    def _build_sidebar(self, parent: ctk.CTkFrame) -> None:
+        """Create left command panel."""
+        sidebar = ctk.CTkFrame(
+            parent,
+            width=300,
+            fg_color=self.COLORS["surface"],
+            corner_radius=16,
+            border_width=1,
+            border_color="#D9E0E7",
         )
-        title_label.pack(side="left")
+        sidebar.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
+        sidebar.pack_propagate(False)
 
-        self.status_label = ctk.CTkLabel(
-            header_frame,
-            text="Status: Inactive",
-            text_color="orange",
-            font=("Arial", 10)
+        ctk.CTkLabel(
+            sidebar,
+            text="SmartSort",
+            font=("Segoe UI", 24, "bold"),
+            text_color=self.COLORS["text"],
+        ).pack(anchor="w", padx=18, pady=(18, 2))
+
+        ctk.CTkLabel(
+            sidebar,
+            text="Organize files with confidence.",
+            font=("Segoe UI", 12),
+            text_color=self.COLORS["muted"],
+        ).pack(anchor="w", padx=18, pady=(0, 18))
+
+        folder_card = ctk.CTkFrame(
+            sidebar,
+            fg_color=self.COLORS["surface_alt"],
+            corner_radius=12,
         )
-        self.status_label.pack(side="right")
+        folder_card.pack(fill="x", padx=16, pady=(0, 12))
 
-        # Separator
-        ctk.CTkLabel(self.window, text="").pack()
+        ctk.CTkLabel(
+            folder_card,
+            text="Target Folder",
+            font=("Segoe UI", 11, "bold"),
+            text_color=self.COLORS["muted"],
+        ).pack(anchor="w", padx=12, pady=(10, 0))
 
-        # Main content frame
-        content_frame = ctk.CTkFrame(self.window)
-        content_frame.pack(fill="both", expand=True, padx=10, pady=10)
-
-        # Left panel - Controls
-        left_panel = ctk.CTkFrame(content_frame)
-        left_panel.pack(side="left", fill="y", padx=(0, 10))
-
-        # Folder selection
-        ctk.CTkLabel(left_panel, text="Directory", font=("Arial", 12, "bold")).pack(pady=(0, 5))
         self.folder_label = ctk.CTkLabel(
-            left_panel,
+            folder_card,
             text="No folder selected",
-            text_color="gray",
-            wraplength=200,
+            wraplength=250,
+            justify="left",
+            anchor="w",
+            font=("Consolas", 11),
+            text_color=self.COLORS["text"],
         )
-        self.folder_label.pack(pady=(0, 10))
+        self.folder_label.pack(fill="x", padx=12, pady=(6, 12))
 
         self.select_btn = ctk.CTkButton(
-            left_panel,
-            text="Select Folder",
-            command=self._on_select_folder_clicked
+            sidebar,
+            text="Choose Folder",
+            command=self._on_select_folder_clicked,
+            height=40,
+            corner_radius=10,
+            fg_color=self.COLORS["primary"],
+            hover_color=self.COLORS["primary_hover"],
+            font=("Segoe UI", 12, "bold"),
         )
-        self.select_btn.pack(fill="x", pady=(0, 15))
-
-        # Monitoring controls
-        ctk.CTkLabel(left_panel, text="Monitoring", font=("Arial", 12, "bold")).pack(pady=(0, 5))
+        self.select_btn.pack(fill="x", padx=16, pady=(0, 14))
 
         self.monitor_btn = ctk.CTkButton(
-            left_panel,
+            sidebar,
             text="Start Monitoring",
-            command=self._on_monitor_toggled
+            command=self._on_monitor_toggled,
+            height=40,
+            corner_radius=10,
+            fg_color=self.COLORS["success"],
+            hover_color=self.COLORS["success_hover"],
+            font=("Segoe UI", 12, "bold"),
         )
-        self.monitor_btn.pack(fill="x", pady=(0, 10))
+        self.monitor_btn.pack(fill="x", padx=16, pady=(0, 10))
 
-        # Run now button
         self.run_now_btn = ctk.CTkButton(
-            left_panel,
-            text="Run Now (Manual)",
-            fg_color="green",
-            command=self._on_run_now_clicked
+            sidebar,
+            text="Run Sort Now",
+            command=self._on_run_now_clicked,
+            height=38,
+            corner_radius=10,
+            fg_color="#2E7D9A",
+            hover_color="#235F75",
+            font=("Segoe UI", 12),
         )
-        self.run_now_btn.pack(fill="x", pady=(0, 15))
+        self.run_now_btn.pack(fill="x", padx=16, pady=(0, 10))
 
-        # Undo button
         self.undo_btn = ctk.CTkButton(
-            left_panel,
+            sidebar,
             text="Undo Last Action",
-            fg_color="orange",
             command=self._on_undo_clicked,
-            state="disabled"
+            state="disabled",
+            height=38,
+            corner_radius=10,
+            fg_color=self.COLORS["warning"],
+            hover_color=self.COLORS["warning_hover"],
+            font=("Segoe UI", 12),
         )
-        self.undo_btn.pack(fill="x", pady=(0, 15))
+        self.undo_btn.pack(fill="x", padx=16, pady=(0, 14))
 
-        # Settings button
+        tools_row = ctk.CTkFrame(sidebar, fg_color="transparent")
+        tools_row.pack(fill="x", padx=16, pady=(0, 16))
+        tools_row.grid_columnconfigure(0, weight=1)
+        tools_row.grid_columnconfigure(1, weight=1)
+
         self.settings_btn = ctk.CTkButton(
-            left_panel,
+            tools_row,
             text="Settings",
-            fg_color="gray",
-            command=self._on_settings_clicked
+            command=self._on_settings_clicked,
+            height=36,
+            corner_radius=10,
+            fg_color="#6B7280",
+            hover_color="#4B5563",
+            font=("Segoe UI", 11),
         )
-        self.settings_btn.pack(fill="x", pady=(0, 20))
+        self.settings_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
 
-        # Exit button
         self.exit_btn = ctk.CTkButton(
-            left_panel,
+            tools_row,
             text="Exit",
-            fg_color="red",
-            command=self.window.quit
+            command=self.window.quit,
+            height=36,
+            corner_radius=10,
+            fg_color=self.COLORS["danger"],
+            hover_color=self.COLORS["danger_hover"],
+            font=("Segoe UI", 11),
         )
-        self.exit_btn.pack(fill="x")
+        self.exit_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
 
-        # Right panel - Logs
-        right_panel = ctk.CTkFrame(content_frame)
-        right_panel.pack(side="right", fill="both", expand=True)
+    def _build_main_content(self, parent: ctk.CTkFrame) -> None:
+        """Create right content panel with status and logs."""
+        content = ctk.CTkFrame(
+            parent,
+            fg_color=self.COLORS["surface"],
+            corner_radius=16,
+            border_width=1,
+            border_color="#D9E0E7",
+        )
+        content.grid(row=0, column=1, sticky="nsew")
+        content.grid_columnconfigure(0, weight=1)
+        content.grid_rowconfigure(1, weight=1)
 
-        ctk.CTkLabel(right_panel, text="Activity Log", font=("Arial", 12, "bold")).pack(pady=(0, 5))
+        header = ctk.CTkFrame(content, fg_color="transparent")
+        header.grid(row=0, column=0, sticky="ew", padx=18, pady=(16, 10))
+        header.grid_columnconfigure(0, weight=1)
+
+        ctk.CTkLabel(
+            header,
+            text="Activity Dashboard",
+            font=("Segoe UI", 20, "bold"),
+            text_color=self.COLORS["text"],
+        ).grid(row=0, column=0, sticky="w")
+
+        self.status_label = ctk.CTkLabel(
+            header,
+            text="Inactive",
+            font=("Segoe UI", 11, "bold"),
+            text_color="#854D0E",
+            fg_color="#FEF3C7",
+            corner_radius=999,
+            padx=14,
+            pady=6,
+        )
+        self.status_label.grid(row=0, column=1, sticky="e")
+
+        log_card = ctk.CTkFrame(
+            content,
+            fg_color=self.COLORS["surface_alt"],
+            corner_radius=12,
+        )
+        log_card.grid(row=1, column=0, sticky="nsew", padx=18, pady=(0, 18))
+        log_card.grid_columnconfigure(0, weight=1)
+        log_card.grid_rowconfigure(1, weight=1)
+
+        ctk.CTkLabel(
+            log_card,
+            text="Activity Log",
+            font=("Segoe UI", 13, "bold"),
+            text_color=self.COLORS["text"],
+        ).grid(row=0, column=0, sticky="w", padx=12, pady=(10, 8))
 
         self.log_textbox = ctk.CTkTextbox(
-            right_panel,
-            height=400,
-            corner_radius=5,
-            state="disabled"
+            log_card,
+            corner_radius=8,
+            state="disabled",
+            fg_color="#F8FAFC",
+            border_width=1,
+            border_color="#DDE4EC",
+            text_color="#213547",
+            font=("Consolas", 11),
+            activate_scrollbars=True,
+            wrap="word",
         )
-        self.log_textbox.pack(fill="both", expand=True)
-    
+        self.log_textbox.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 12))
+
     def _on_select_folder_clicked(self) -> None:
         """Handle the Select Folder button click."""
         if self.on_select_folder:
             self.on_select_folder()
-    
+
     def _on_monitor_toggled(self) -> None:
         """Handle the Monitor toggle button click."""
         if self.monitoring_active:
@@ -167,22 +286,38 @@ class MainWindow:
         """Handle the Undo button click."""
         if self.on_undo:
             self.on_undo()
-    
+
     def set_folder_path(self, folder_path: str) -> None:
         """Update folder display label."""
-        path_display = folder_path if len(folder_path) < 40 else f"...{folder_path[-37:]}"
-        self.folder_label.configure(text=path_display, text_color="white")
-    
+        path_display = folder_path if len(folder_path) < 58 else f"...{folder_path[-55:]}"
+        self.folder_label.configure(text=path_display, text_color=self.COLORS["text"])
+
     def set_monitoring_status(self, active: bool) -> None:
         """Update the monitoring status in the UI."""
         self.monitoring_active = active
         if active:
-            self.status_label.configure(text="Status: Monitoring Active", text_color="green")
-            self.monitor_btn.configure(text="Stop Monitoring", fg_color="#d32f2f")
+            self.status_label.configure(
+                text="Monitoring Active",
+                text_color="#065F46",
+                fg_color="#D1FAE5",
+            )
+            self.monitor_btn.configure(
+                text="Stop Monitoring",
+                fg_color=self.COLORS["danger"],
+                hover_color=self.COLORS["danger_hover"],
+            )
         else:
-            self.status_label.configure(text="Status: Inactive", text_color="orange")
-            self.monitor_btn.configure(text="Start Monitoring", fg_color="#1f6f2e")
-    
+            self.status_label.configure(
+                text="Inactive",
+                text_color="#854D0E",
+                fg_color="#FEF3C7",
+            )
+            self.monitor_btn.configure(
+                text="Start Monitoring",
+                fg_color=self.COLORS["success"],
+                hover_color=self.COLORS["success_hover"],
+            )
+
     def add_log_entry(self, message: str):
         """Add entry to activity log."""
         self.log_textbox.configure(state="normal")
@@ -210,12 +345,12 @@ class MainWindow:
         self.on_run_now = on_run_now
         self.on_settings = on_settings
         self.on_undo = on_undo
-    
+
     def enable_undo_button(self, enable: bool = True):
         """Enable/disable undo button."""
         state = "normal" if enable else "disabled"
         self.undo_btn.configure(state=state)
-    
+
     def run(self) -> None:
         """Start the main event loop."""
         self.window.mainloop()

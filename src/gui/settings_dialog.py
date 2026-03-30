@@ -11,6 +11,18 @@ logger = logging.getLogger(__name__)
 
 class SettingsDialog:
     """Settings dialog for configuring SmartSort."""
+
+    COLORS = {
+        "bg": "#F4F6F8",
+        "surface": "#FFFFFF",
+        "surface_alt": "#EDF2F7",
+        "primary": "#0F6CBD",
+        "primary_hover": "#0C568F",
+        "danger": "#C0392B",
+        "danger_hover": "#992D22",
+        "text": "#1F2A37",
+        "muted": "#5F6B7A",
+    }
     
     def __init__(self, parent, current_config: Dict[str, Any], on_save: Callable[[Dict[str, Any]], None]) -> None:
         """Initialize the settings dialog with parent window, config, and save callback."""
@@ -20,9 +32,10 @@ class SettingsDialog:
         self.on_save = on_save
         
         self.dialog = ctk.CTkToplevel(self.parent)
-        self.dialog.title("SmartSort Settings")
-        self.dialog.geometry("500x400")
+        self.dialog.title("Settings")
+        self.dialog.geometry("560x430")
         self.dialog.resizable(False, False)
+        self.dialog.configure(fg_color=self.COLORS["bg"])
         
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
@@ -40,81 +53,124 @@ class SettingsDialog:
     
     def _build_ui(self):
         """Build the user interface for the settings dialog."""
-        # Create main content frame with padding
-        main_frame = ctk.CTkFrame(self.dialog)
-        main_frame.pack(fill="both", expand=True, padx=15, pady=15)
+        main_frame = ctk.CTkFrame(
+            self.dialog,
+            fg_color=self.COLORS["surface"],
+            corner_radius=14,
+            border_width=1,
+            border_color="#D9E0E7",
+        )
+        main_frame.pack(fill="both", expand=True, padx=18, pady=18)
 
-        # Add title label
-        title_label = ctk.CTkLabel(
+        ctk.CTkLabel(
             main_frame,
             text="General Settings",
-            font=("Arial", 14, "bold")
-        )
-        title_label.pack(pady=(0, 15))
+            font=("Segoe UI", 20, "bold"),
+            text_color=self.COLORS["text"],
+        ).pack(anchor="w", padx=16, pady=(16, 4))
 
-        self.form_frame = ctk.CTkFrame(main_frame)
-        self.form_frame.pack(fill="both", expand=True, pady=(0, 20))
-        
-        auto_start_frame = ctk.CTkFrame(self.form_frame)
-        auto_start_frame.pack(fill="x", pady=10)
-        
-        auto_start_label = ctk.CTkLabel(
-            auto_start_frame,
-            text="Auto start monitoring on startup:",
-            font=("Arial", 12)
+        ctk.CTkLabel(
+            main_frame,
+            text="Control startup behavior and monitoring frequency.",
+            font=("Segoe UI", 12),
+            text_color=self.COLORS["muted"],
+        ).pack(anchor="w", padx=16, pady=(0, 14))
+
+        self.form_frame = ctk.CTkFrame(
+            main_frame,
+            fg_color=self.COLORS["surface_alt"],
+            corner_radius=12,
         )
-        auto_start_label.pack(side="left", padx=10, pady=4)
+        self.form_frame.pack(fill="x", padx=16, pady=(0, 16))
+
+        auto_start_frame = ctk.CTkFrame(self.form_frame, fg_color="transparent")
+        auto_start_frame.pack(fill="x", padx=12, pady=(12, 8))
+
+        ctk.CTkLabel(
+            auto_start_frame,
+            text="Auto-start monitoring",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.COLORS["text"],
+        ).pack(side="left", pady=4)
 
         auto_start_checkbox = ctk.CTkCheckBox(
             auto_start_frame,
             text="",
-            variable=self.auto_start_var
+            variable=self.auto_start_var,
+            fg_color=self.COLORS["primary"],
+            hover_color=self.COLORS["primary_hover"],
         )
-        auto_start_checkbox.pack(side="right", padx=10, pady=4)
-        
-        
-        monitor_interval_frame = ctk.CTkFrame(self.form_frame)
-        monitor_interval_frame.pack(fill="x", pady=(0, 10))
-        
-        monitor_interval_label = ctk.CTkLabel(
+        auto_start_checkbox.pack(side="right", pady=4)
+
+        ctk.CTkLabel(
+            self.form_frame,
+            text="Starts monitoring automatically when SmartSort launches.",
+            font=("Segoe UI", 11),
+            text_color=self.COLORS["muted"],
+            anchor="w",
+            justify="left",
+        ).pack(fill="x", padx=12, pady=(0, 10))
+
+        monitor_interval_frame = ctk.CTkFrame(self.form_frame, fg_color="transparent")
+        monitor_interval_frame.pack(fill="x", padx=12, pady=(0, 8))
+
+        ctk.CTkLabel(
             monitor_interval_frame,
-            text="Monitoring Interval (seconds):",
-            font=("Arial", 12)
-        )
-        monitor_interval_label.pack(side="left", padx=10, pady=4)
+            text="Monitoring interval (seconds)",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.COLORS["text"],
+        ).pack(side="left", pady=4)
 
         monitor_interval_entry = ctk.CTkEntry(
             monitor_interval_frame,
             textvariable=self.interval_var,
-            placeholder_text="Enter interval in seconds",
-            width=100
+            placeholder_text="e.g. 5",
+            width=120,
+            height=34,
+            corner_radius=8,
+            border_color="#CBD5E1",
+            fg_color="#F8FAFC",
+            text_color=self.COLORS["text"],
+            font=("Segoe UI", 12),
         )
-        monitor_interval_entry.pack(side="right", padx=10, pady=4)
+        monitor_interval_entry.pack(side="right", pady=4)
 
+        ctk.CTkLabel(
+            self.form_frame,
+            text="Allowed range: 1 to 3600.",
+            font=("Segoe UI", 11),
+            text_color=self.COLORS["muted"],
+            anchor="w",
+        ).pack(fill="x", padx=12, pady=(0, 12))
 
-        # Create button frame at bottom
-        button_frame = ctk.CTkFrame(self.dialog)
-        button_frame.pack(fill="x", padx=15, pady=15)
+        button_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
+        button_frame.pack(fill="x", padx=16, pady=(0, 16))
+        button_frame.grid_columnconfigure(0, weight=1)
+        button_frame.grid_columnconfigure(1, weight=1)
 
-        # Save button
         save_btn = ctk.CTkButton(
             button_frame,
-            text="Save",
+            text="Save Changes",
             command=self._save,
-            fg_color="#1f6f2e",
-            hover_color="#2d8c3e"
+            height=38,
+            corner_radius=10,
+            fg_color=self.COLORS["primary"],
+            hover_color=self.COLORS["primary_hover"],
+            font=("Segoe UI", 12, "bold"),
         )
-        save_btn.pack(side="left", padx=(0, 10))
+        save_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
 
-        # Cancel button
         cancel_btn = ctk.CTkButton(
             button_frame,
             text="Cancel",
             command=self._cancel,
-            fg_color="gray",
-            hover_color="dimgray"
+            height=38,
+            corner_radius=10,
+            fg_color=self.COLORS["danger"],
+            hover_color=self.COLORS["danger_hover"],
+            font=("Segoe UI", 12),
         )
-        cancel_btn.pack(side="left")
+        cancel_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
 
     def _save(self):
         """Handle saving the settings."""
