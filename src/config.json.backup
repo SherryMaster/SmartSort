@@ -7,7 +7,7 @@
     "run_on_startup": false
   },
   "monitoring": {
-    "enabled": false,
+    "enabled": true,
     "target_directory": "C:/Users/Sherry/Desktop/test export",
     "recursive": false,
     "monitor_interval_seconds": 5,
@@ -92,7 +92,23 @@
       "rpm"
     ]
   },
-  "custom_rules": [],
+  "custom_rules": [
+    {
+      "filename_contains": "cv",
+      "extension": "cdr",
+      "target_directory": "CV Files"
+    },
+    {
+      "filename_contains": "",
+      "extension": "cdr",
+      "target_directory": "CORAL files"
+    },
+    {
+      "filename_contains": "test",
+      "extension": "",
+      "target_directory": "Testing"
+    }
+  ],
   "safety": {
     "create_backup_before_move": false,
     "confirm_before_move": false,

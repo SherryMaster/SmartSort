@@ -32,7 +32,10 @@ class SmartSortApp:
         self.config_mgr = ConfigManager()
         self.history_mgr = HistoryManager()
         self.file_service = FileService()
-        self.rule_engine = RuleEngine(self.config_mgr.get("categories", {}))
+        self.rule_engine = RuleEngine(
+            default_categories=self.config_mgr.get("categories", {}),
+            custom_rules=self.config_mgr.get("custom_rules", []),
+        )
 
         self.sorting_service = SortingService(
             rule_engine=self.rule_engine,
@@ -76,6 +79,11 @@ class SmartSortApp:
     def _on_settings_saved(self, new_config):
         """Handle saving settings from the dialog."""
         self.controller.apply_settings(new_config)
+
+        self.rule_engine.reload(
+            default_categories=self.config_mgr.get("categories", {}),
+            custom_rules=self.config_mgr.get("custom_rules", []),
+        )
     
     def _on_close(self):
         """Gracefully stop background workers before exiting."""

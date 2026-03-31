@@ -61,7 +61,7 @@ class ConfigManager:
             "monitoring": {
                 "enabled": False,
                 "target_directory": "",
-                "interval_seconds": 5
+                "monitor_interval_seconds": 5
             },
             "categories": {},
             "custom_rules": []
