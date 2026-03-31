@@ -194,93 +194,129 @@ class SettingsDialog:
         form_header = ctk.CTkLabel(
             self.rules_tab,
             text="New Rule",
-            font=("Segoe UI", 11, "bold"),
+            font=("Segoe UI", 14, "bold"),
             text_color=self.COLORS["text"],
             anchor="w",
         )
         form_header.pack(anchor="w", padx=8)
 
-        # Edit mode indicator
-        self.edit_mode_label = ctk.CTkLabel(
-            self.rules_tab,
-            text="",
-            font=("Segoe UI", 8),
-            text_color=self.COLORS["primary"],
-            anchor="w",
-        )
-        self.edit_mode_label.pack(anchor="w", padx=8)
-
-        # Input form - ultra compact
+        # Input form - visually structured rule builder
         input_frame = ctk.CTkFrame(self.rules_tab, fg_color=self.COLORS["surface_alt"], corner_radius=6)
-        input_frame.pack(fill="x", padx=8)
+        input_frame.pack(fill="x", padx=8, pady=(0, 3))
 
-        # Row 1: Filename + Extension (side by side)
-        row1 = ctk.CTkFrame(input_frame, fg_color="transparent")
-        row1.pack(fill="x", padx=6, pady=(1, 3))
-        row1.grid_columnconfigure(0, weight=1)
-        row1.grid_columnconfigure(1, weight=1)
+        rule_row = ctk.CTkFrame(input_frame, fg_color="transparent")
+        rule_row.pack(fill="x", padx=6, pady=(4, 2))
+        rule_row.grid_columnconfigure(0, weight=3)
+        rule_row.grid_columnconfigure(1, weight=0)
+        rule_row.grid_columnconfigure(2, weight=2)
+
+        # Left side: filename + extension grouped together
+        conditions_frame = ctk.CTkFrame(rule_row, fg_color="transparent")
+        conditions_frame.grid(row=0, column=0, sticky="ew")
+        conditions_frame.grid_columnconfigure(0, weight=1)
+        conditions_frame.grid_columnconfigure(1, weight=1)
+
+        filename_field = ctk.CTkFrame(conditions_frame, fg_color="transparent")
+        filename_field.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+
+        ctk.CTkLabel(
+            filename_field,
+            text="Filename Contains",
+            font=("Segoe UI", 11, "bold"),
+            text_color=self.COLORS["text"],
+            anchor="w",
+        ).pack(anchor="w")
 
         self.filename_entry = ctk.CTkEntry(
-            row1,
+            filename_field,
             textvariable=self.filename_var,
-            placeholder_text="Filename",
             height=28,
             corner_radius=4,
             border_color="#CBD5E1",
             fg_color="#F8FAFC",
             text_color=self.COLORS["text"],
-            font=("Segoe UI", 10),
+            font=("Segoe UI", 11),
         )
-        self.filename_entry.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self.filename_entry.pack(fill="x", pady=(2, 0))
+
+        extension_field = ctk.CTkFrame(conditions_frame, fg_color="transparent")
+        extension_field.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+
+        ctk.CTkLabel(
+            extension_field,
+            text="Extension",
+            font=("Segoe UI", 11, "bold"),
+            text_color=self.COLORS["text"],
+            anchor="w",
+        ).pack(anchor="w")
 
         self.extension_entry = ctk.CTkEntry(
-            row1,
+            extension_field,
             textvariable=self.extension_var,
-            placeholder_text="Ext (pdf, doc)",
             height=28,
             corner_radius=4,
             border_color="#CBD5E1",
             fg_color="#F8FAFC",
             text_color=self.COLORS["text"],
-            font=("Segoe UI", 10),
+            font=("Segoe UI", 11),
         )
-        self.extension_entry.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+        self.extension_entry.pack(fill="x", pady=(2, 0))
 
-        # Row 2: Target directory + buttons
-        row2 = ctk.CTkFrame(input_frame, fg_color="transparent")
-        row2.pack(fill="x", padx=6)
-        row2.grid_columnconfigure(0, weight=1)
-        row2.grid_columnconfigure(1, weight=0)
-        row2.grid_columnconfigure(2, weight=0)
+        # Middle arrow to clarify flow
+        ctk.CTkLabel(
+            rule_row,
+            text="→",
+            font=("Segoe UI", 26, "bold"),
+            text_color=self.COLORS["muted"],
+            anchor="center",
+        ).grid(row=0, column=1, padx=6, pady=(14, 0))
+
+        # Right side: destination directory
+        destination_field = ctk.CTkFrame(rule_row, fg_color="transparent")
+        destination_field.grid(row=0, column=2, sticky="ew")
+
+        ctk.CTkLabel(
+            destination_field,
+            text="Directory",
+            font=("Segoe UI", 11, "bold"),
+            text_color=self.COLORS["text"],
+            anchor="w",
+        ).pack(anchor="w")
 
         self.target_entry = ctk.CTkEntry(
-            row2,
+            destination_field,
             textvariable=self.target_directory_var,
-            placeholder_text="Output directory",
             height=28,
             corner_radius=4,
             border_color="#CBD5E1",
             fg_color="#F8FAFC",
             text_color=self.COLORS["text"],
-            font=("Segoe UI", 10),
+            font=("Segoe UI", 11),
         )
-        self.target_entry.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self.target_entry.pack(fill="x", pady=(2, 0))
+
+        # Button row below full rule structure
+        action_row = ctk.CTkFrame(input_frame, fg_color="transparent")
+        action_row.pack(fill="x", padx=6, pady=(2, 4))
+        action_row.grid_columnconfigure(0, weight=1)
+        action_row.grid_columnconfigure(1, weight=0)
+        action_row.grid_columnconfigure(2, weight=0)
 
         self.add_or_update_btn = ctk.CTkButton(
-            row2,
+            action_row,
             text="Add",
             command=self._add_or_update_rule,
-            width=44,
+            width=60,
             height=28,
             corner_radius=4,
             fg_color=self.COLORS["primary"],
             hover_color=self.COLORS["primary_hover"],
-            font=("Segoe UI", 9, "bold"),
+            font=("Segoe UI", 11, "bold"),
         )
-        self.add_or_update_btn.grid(row=0, column=1, sticky="e", padx=(2, 2))
+        self.add_or_update_btn.grid(row=0, column=1, sticky="e", padx=(6, 2))
 
         self.cancel_edit_btn = ctk.CTkButton(
-            row2,
+            action_row,
             text="✕",
             command=self._cancel_edit_mode,
             width=28,
@@ -288,20 +324,20 @@ class SettingsDialog:
             corner_radius=4,
             fg_color=self.COLORS["danger"],
             hover_color=self.COLORS["danger_hover"],
-            font=("Segoe UI", 10),
+            font=("Segoe UI", 11, "bold"),
         )
         self.cancel_edit_btn.grid(row=0, column=2, sticky="e")
         self.cancel_edit_btn.grid_remove()  # Hidden by default
 
         # Status label (compact, single line)
         self.rule_status_label = ctk.CTkLabel(
-            input_frame,
+            action_row,
             text="",
-            font=("Segoe UI", 8),
+            font=("Segoe UI", 11),
             text_color=self.COLORS["muted"],
             anchor="w",
         )
-        self.rule_status_label.pack(fill="x", padx=6, pady=(0, 3))
+        self.rule_status_label.grid(row=0, column=0, sticky="w")
 
         # Rules list section - takes up remaining space
         list_header_frame = ctk.CTkFrame(self.rules_tab, fg_color="transparent")
@@ -310,7 +346,7 @@ class SettingsDialog:
         ctk.CTkLabel(
             list_header_frame,
             text="Your Rules",
-            font=("Segoe UI", 11, "bold"),
+            font=("Segoe UI", 14, "bold"),
             text_color=self.COLORS["text"],
             anchor="w",
         ).pack(anchor="w", side="left")
@@ -318,17 +354,17 @@ class SettingsDialog:
         self.rules_count_label = ctk.CTkLabel(
             list_header_frame,
             text="",
-            font=("Segoe UI", 8),
+            font=("Segoe UI", 11),
             text_color=self.COLORS["muted"],
             anchor="w",
         )
-        self.rules_count_label.pack(anchor="w", side="left", padx=(6, 0))
+        self.rules_count_label.pack(anchor="w", side="left", padx=(2, 0))
 
         list_wrapper = ctk.CTkFrame(self.rules_tab, fg_color=self.COLORS["surface_alt"], corner_radius=6)
         list_wrapper.pack(fill="both", expand=True, padx=8, pady=(0, 4))
 
         self.rule_list_frame = ctk.CTkScrollableFrame(list_wrapper, fg_color=self.COLORS["surface"])
-        self.rule_list_frame.pack(fill="both", expand=True, padx=4, pady=4)
+        self.rule_list_frame.pack(fill="both", expand=True, padx=4)
 
         self._refresh_rules_list()
 
@@ -385,7 +421,6 @@ class SettingsDialog:
         self.edit_rule_index = None
         self.add_or_update_btn.configure(text="Add")
         self.cancel_edit_btn.grid_remove()  # Hide cancel button
-        self.edit_mode_label.configure(text="")  # Clear edit indicator
         self._set_rule_status("", is_error=False)
 
     def _set_rule_status(self, message: str, is_error: bool) -> None:
@@ -436,7 +471,7 @@ class SettingsDialog:
             ctk.CTkLabel(
                 self.rule_list_frame,
                 text="No rules yet",
-                font=("Segoe UI", 10),
+                font=("Segoe UI", 12),
                 text_color=self.COLORS["muted"],
                 anchor="w",
             ).pack(fill="x", padx=4, pady=6)
@@ -456,7 +491,7 @@ class SettingsDialog:
             ctk.CTkLabel(
                 row,
                 text=f"{display_position}. {self._rule_description(rule)}",
-                font=("Segoe UI", 10),
+                font=("Segoe UI", 11),
                 text_color=self.COLORS["text"],
                 anchor="w",
                 justify="left",
@@ -473,7 +508,7 @@ class SettingsDialog:
                 corner_radius=4,
                 fg_color=self.COLORS["primary"],
                 hover_color=self.COLORS["primary_hover"],
-                font=("Segoe UI", 9),
+                font=("Segoe UI", 11),
                 command=lambda idx=rule_index: self._start_edit_rule(idx),
             )
             edit_btn.pack(side="left", padx=(0, 4))
@@ -486,7 +521,7 @@ class SettingsDialog:
                 corner_radius=4,
                 fg_color=self.COLORS["danger"],
                 hover_color=self.COLORS["danger_hover"],
-                font=("Segoe UI", 9),
+                font=("Segoe UI", 11),
                 command=lambda idx=rule_index: self._delete_rule(idx),
             )
             delete_btn.pack(side="left")
@@ -500,7 +535,6 @@ class SettingsDialog:
         self.edit_rule_index = rule_index
         self.add_or_update_btn.configure(text="Update")
         self.cancel_edit_btn.grid()  # Show cancel button
-        self.edit_mode_label.configure(text=f"Editing rule #{rule_index + 1}")
         self._set_rule_status("", is_error=False)
         self.filename_entry.focus_set()
 
