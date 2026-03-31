@@ -80,22 +80,9 @@ class SettingsDialog:
         )
         main_frame.pack(fill="both", expand=True, padx=18, pady=18)
 
-        ctk.CTkLabel(
-            main_frame,
-            text="Settings",
-            font=("Segoe UI", 20, "bold"),
-            text_color=self.COLORS["text"],
-        ).pack(anchor="w", padx=16, pady=(16, 4))
+        self.tabview = ctk.CTkTabview(main_frame, fg_color=self.COLORS["surface_alt"], height=470)
+        self.tabview.pack(fill="both", expand=True, padx=12, pady=(10, 10))
 
-        ctk.CTkLabel(
-            main_frame,
-            text="Configure general behavior and custom sorting rules.",
-            font=("Segoe UI", 12),
-            text_color=self.COLORS["muted"],
-        ).pack(anchor="w", padx=16, pady=(0, 14))
-
-        self.tabview = ctk.CTkTabview(main_frame, fg_color=self.COLORS["surface_alt"])
-        self.tabview.pack(fill="both", expand=True, padx=16, pady=(0, 16))
 
         self.general_tab = self.tabview.add("General")
         self.rules_tab = self.tabview.add("Sorting Rules")
@@ -137,12 +124,12 @@ class SettingsDialog:
         form_frame = ctk.CTkFrame(
             self.general_tab,
             fg_color=self.COLORS["surface_alt"],
-            corner_radius=12,
+            corner_radius=8,
         )
-        form_frame.pack(fill="x", padx=12, pady=12)
+        form_frame.pack(fill="x", padx=8, pady=8)
 
         auto_start_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
-        auto_start_frame.pack(fill="x", padx=12, pady=(12, 8))
+        auto_start_frame.pack(fill="x", padx=8, pady=(8, 4))
 
         ctk.CTkLabel(
             auto_start_frame,
@@ -163,14 +150,14 @@ class SettingsDialog:
         ctk.CTkLabel(
             form_frame,
             text="Starts monitoring automatically when SmartSort launches.",
-            font=("Segoe UI", 11),
+            font=("Segoe UI", 10),
             text_color=self.COLORS["muted"],
             anchor="w",
             justify="left",
-        ).pack(fill="x", padx=12, pady=(0, 10))
+        ).pack(fill="x", padx=8, pady=(0, 6))
 
         monitor_interval_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
-        monitor_interval_frame.pack(fill="x", padx=12, pady=(0, 8))
+        monitor_interval_frame.pack(fill="x", padx=8, pady=(0, 4))
 
         ctk.CTkLabel(
             monitor_interval_frame,
@@ -184,120 +171,164 @@ class SettingsDialog:
             textvariable=self.interval_var,
             placeholder_text="e.g. 5",
             width=120,
-            height=34,
-            corner_radius=8,
+            height=30,
+            corner_radius=6,
             border_color="#CBD5E1",
             fg_color="#F8FAFC",
             text_color=self.COLORS["text"],
-            font=("Segoe UI", 12),
+            font=("Segoe UI", 11),
         )
         self.monitor_interval_entry.pack(side="right", pady=4)
 
         ctk.CTkLabel(
             form_frame,
             text="Allowed range: 1 to 3600.",
-            font=("Segoe UI", 11),
+            font=("Segoe UI", 10),
             text_color=self.COLORS["muted"],
             anchor="w",
-        ).pack(fill="x", padx=12, pady=(0, 12))
+        ).pack(fill="x", padx=8, pady=(0, 8))
 
     def _build_sorting_rules_tab(self) -> None:
-        """Build custom sorting rules management UI."""
-        ctk.CTkLabel(
+        """Build custom sorting rules management UI - ultra compact version."""
+        # Form section header
+        form_header = ctk.CTkLabel(
             self.rules_tab,
-            text="Custom rules are checked before default category rules.",
-            font=("Segoe UI", 11),
-            text_color=self.COLORS["muted"],
+            text="New Rule",
+            font=("Segoe UI", 11, "bold"),
+            text_color=self.COLORS["text"],
             anchor="w",
-            justify="left",
-        ).pack(fill="x", padx=12, pady=(12, 8))
+        )
+        form_header.pack(anchor="w", padx=8)
 
-        input_frame = ctk.CTkFrame(self.rules_tab, fg_color=self.COLORS["surface_alt"], corner_radius=12)
-        input_frame.pack(fill="x", padx=12, pady=(0, 8))
+        # Edit mode indicator
+        self.edit_mode_label = ctk.CTkLabel(
+            self.rules_tab,
+            text="",
+            font=("Segoe UI", 8),
+            text_color=self.COLORS["primary"],
+            anchor="w",
+        )
+        self.edit_mode_label.pack(anchor="w", padx=8)
 
-        name_ext_row = ctk.CTkFrame(input_frame, fg_color="transparent")
-        name_ext_row.pack(fill="x", padx=12, pady=(12, 8))
-        name_ext_row.grid_columnconfigure(0, weight=1)
-        name_ext_row.grid_columnconfigure(1, weight=1)
+        # Input form - ultra compact
+        input_frame = ctk.CTkFrame(self.rules_tab, fg_color=self.COLORS["surface_alt"], corner_radius=6)
+        input_frame.pack(fill="x", padx=8)
+
+        # Row 1: Filename + Extension (side by side)
+        row1 = ctk.CTkFrame(input_frame, fg_color="transparent")
+        row1.pack(fill="x", padx=6, pady=(1, 3))
+        row1.grid_columnconfigure(0, weight=1)
+        row1.grid_columnconfigure(1, weight=1)
 
         self.filename_entry = ctk.CTkEntry(
-            name_ext_row,
+            row1,
             textvariable=self.filename_var,
-            placeholder_text="Filename contains (case-sensitive)",
-            height=34,
-            corner_radius=8,
+            placeholder_text="Filename",
+            height=28,
+            corner_radius=4,
             border_color="#CBD5E1",
             fg_color="#F8FAFC",
             text_color=self.COLORS["text"],
-            font=("Segoe UI", 12),
+            font=("Segoe UI", 10),
         )
-        self.filename_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        self.filename_entry.grid(row=0, column=0, sticky="ew", padx=(0, 4))
 
         self.extension_entry = ctk.CTkEntry(
-            name_ext_row,
+            row1,
             textvariable=self.extension_var,
-            placeholder_text="Extension (e.g. cdr or .cdr)",
-            height=34,
-            corner_radius=8,
+            placeholder_text="Ext (pdf, doc)",
+            height=28,
+            corner_radius=4,
             border_color="#CBD5E1",
             fg_color="#F8FAFC",
             text_color=self.COLORS["text"],
-            font=("Segoe UI", 12),
+            font=("Segoe UI", 10),
         )
-        self.extension_entry.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+        self.extension_entry.grid(row=0, column=1, sticky="ew", padx=(4, 0))
 
-        target_row = ctk.CTkFrame(input_frame, fg_color="transparent")
-        target_row.pack(fill="x", padx=12, pady=(0, 8))
+        # Row 2: Target directory + buttons
+        row2 = ctk.CTkFrame(input_frame, fg_color="transparent")
+        row2.pack(fill="x", padx=6)
+        row2.grid_columnconfigure(0, weight=1)
+        row2.grid_columnconfigure(1, weight=0)
+        row2.grid_columnconfigure(2, weight=0)
 
         self.target_entry = ctk.CTkEntry(
-            target_row,
+            row2,
             textvariable=self.target_directory_var,
-            placeholder_text="Sorting directory name (e.g. CV Files)",
-            height=34,
-            corner_radius=8,
+            placeholder_text="Output directory",
+            height=28,
+            corner_radius=4,
             border_color="#CBD5E1",
             fg_color="#F8FAFC",
             text_color=self.COLORS["text"],
-            font=("Segoe UI", 12),
+            font=("Segoe UI", 10),
         )
-        self.target_entry.pack(side="left", fill="x", expand=True)
+        self.target_entry.grid(row=0, column=0, sticky="ew", padx=(0, 4))
 
         self.add_or_update_btn = ctk.CTkButton(
-            target_row,
-            text="Add Rule",
+            row2,
+            text="Add",
             command=self._add_or_update_rule,
-            width=120,
-            height=34,
-            corner_radius=8,
+            width=44,
+            height=28,
+            corner_radius=4,
             fg_color=self.COLORS["primary"],
             hover_color=self.COLORS["primary_hover"],
-            font=("Segoe UI", 12, "bold"),
+            font=("Segoe UI", 9, "bold"),
         )
-        self.add_or_update_btn.pack(side="right", padx=(8, 0))
+        self.add_or_update_btn.grid(row=0, column=1, sticky="e", padx=(2, 2))
 
+        self.cancel_edit_btn = ctk.CTkButton(
+            row2,
+            text="✕",
+            command=self._cancel_edit_mode,
+            width=28,
+            height=28,
+            corner_radius=4,
+            fg_color=self.COLORS["danger"],
+            hover_color=self.COLORS["danger_hover"],
+            font=("Segoe UI", 10),
+        )
+        self.cancel_edit_btn.grid(row=0, column=2, sticky="e")
+        self.cancel_edit_btn.grid_remove()  # Hidden by default
+
+        # Status label (compact, single line)
         self.rule_status_label = ctk.CTkLabel(
             input_frame,
             text="",
-            font=("Segoe UI", 11),
+            font=("Segoe UI", 8),
             text_color=self.COLORS["muted"],
             anchor="w",
-            justify="left",
         )
-        self.rule_status_label.pack(fill="x", padx=12, pady=(0, 10))
+        self.rule_status_label.pack(fill="x", padx=6, pady=(0, 3))
 
-        list_wrapper = ctk.CTkFrame(self.rules_tab, fg_color=self.COLORS["surface_alt"], corner_radius=12)
-        list_wrapper.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        # Rules list section - takes up remaining space
+        list_header_frame = ctk.CTkFrame(self.rules_tab, fg_color="transparent")
+        list_header_frame.pack(fill="x", padx=8)
 
         ctk.CTkLabel(
-            list_wrapper,
-            text="Rules (highest priority shown first)",
-            font=("Segoe UI", 12, "bold"),
+            list_header_frame,
+            text="Your Rules",
+            font=("Segoe UI", 11, "bold"),
             text_color=self.COLORS["text"],
             anchor="w",
-        ).pack(fill="x", padx=12, pady=(12, 6))
+        ).pack(anchor="w", side="left")
+
+        self.rules_count_label = ctk.CTkLabel(
+            list_header_frame,
+            text="",
+            font=("Segoe UI", 8),
+            text_color=self.COLORS["muted"],
+            anchor="w",
+        )
+        self.rules_count_label.pack(anchor="w", side="left", padx=(6, 0))
+
+        list_wrapper = ctk.CTkFrame(self.rules_tab, fg_color=self.COLORS["surface_alt"], corner_radius=6)
+        list_wrapper.pack(fill="both", expand=True, padx=8, pady=(0, 4))
 
         self.rule_list_frame = ctk.CTkScrollableFrame(list_wrapper, fg_color=self.COLORS["surface"])
-        self.rule_list_frame.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        self.rule_list_frame.pack(fill="both", expand=True, padx=4, pady=4)
 
         self._refresh_rules_list()
 
@@ -329,18 +360,22 @@ class SettingsDialog:
                 existing["target_directory"].lower(),
             )
             if existing_key == duplicate_key:
-                self._set_rule_status("Duplicate rule is not allowed.", is_error=True)
+                self._set_rule_status("This rule already exists.", is_error=True)
                 return
 
         if self.edit_rule_index is None:
             self.custom_rules.append(normalized_rule)
-            self._set_rule_status("Rule added.", is_error=False)
+            success_msg = "Rule added successfully"
         else:
             self.custom_rules[self.edit_rule_index] = normalized_rule
-            self._set_rule_status("Rule updated.", is_error=False)
+            success_msg = "Rule updated successfully"
 
+        self._set_rule_status(success_msg, is_error=False)
         self._clear_rule_editor()
         self._refresh_rules_list()
+        
+        # Auto-dismiss success message after 3 seconds
+        self.dialog.after(3000, lambda: self._set_rule_status("", is_error=False) if self.edit_rule_index is None else None)
 
     def _clear_rule_editor(self) -> None:
         """Reset rule editor inputs and mode."""
@@ -348,7 +383,10 @@ class SettingsDialog:
         self.extension_var.set("")
         self.target_directory_var.set("")
         self.edit_rule_index = None
-        self.add_or_update_btn.configure(text="Add Rule")
+        self.add_or_update_btn.configure(text="Add")
+        self.cancel_edit_btn.grid_remove()  # Hide cancel button
+        self.edit_mode_label.configure(text="")  # Clear edit indicator
+        self._set_rule_status("", is_error=False)
 
     def _set_rule_status(self, message: str, is_error: bool) -> None:
         """Show feedback under the rule editor fields."""
@@ -366,33 +404,42 @@ class SettingsDialog:
         return 1
 
     def _rule_description(self, rule: Dict[str, str]) -> str:
-        """Build a readable rule summary."""
+        """Build a readable rule summary with improved formatting."""
         filename_contains = rule.get("filename_contains", "")
         extension = rule.get("extension", "")
         target_directory = rule.get("target_directory", "")
 
-        if filename_contains and extension:
-            condition = f'Name contains "{filename_contains}" and extension is .{extension}'
-        elif filename_contains:
-            condition = f'Name contains "{filename_contains}"'
-        else:
-            condition = f'Extension is .{extension}'
+        conditions = []
+        if filename_contains:
+            conditions.append(f"filename contains '{filename_contains}'")
+        if extension:
+            conditions.append(f"extension is .{extension}")
 
-        return f"{condition} -> {target_directory}"
+        condition_text = " & ".join(conditions) if conditions else ""
+        return f"Matches: {condition_text} → {target_directory}"
 
     def _refresh_rules_list(self) -> None:
         """Re-render rule list sorted by priority and stable insertion order."""
         for child in self.rule_list_frame.winfo_children():
             child.destroy()
 
+        # Update rule count label
+        rule_count = len(self.custom_rules)
+        if rule_count == 0:
+            self.rules_count_label.configure(text="")
+        elif rule_count == 1:
+            self.rules_count_label.configure(text="1 rule")
+        else:
+            self.rules_count_label.configure(text=f"{rule_count} rules")
+
         if not self.custom_rules:
             ctk.CTkLabel(
                 self.rule_list_frame,
-                text="No custom rules yet.",
-                font=("Segoe UI", 12),
+                text="No rules yet",
+                font=("Segoe UI", 10),
                 text_color=self.COLORS["muted"],
                 anchor="w",
-            ).pack(fill="x", padx=8, pady=8)
+            ).pack(fill="x", padx=4, pady=6)
             return
 
         sorted_indices = sorted(
@@ -402,42 +449,44 @@ class SettingsDialog:
 
         for display_position, rule_index in enumerate(sorted_indices, start=1):
             rule = self.custom_rules[rule_index]
-            row = ctk.CTkFrame(self.rule_list_frame, fg_color=self.COLORS["surface_alt"], corner_radius=8)
-            row.pack(fill="x", padx=6, pady=4)
+            row = ctk.CTkFrame(self.rule_list_frame, fg_color=self.COLORS["surface_alt"], corner_radius=6)
+            row.pack(fill="x", padx=2, pady=2)
             row.grid_columnconfigure(0, weight=1)
 
             ctk.CTkLabel(
                 row,
                 text=f"{display_position}. {self._rule_description(rule)}",
-                font=("Segoe UI", 11),
+                font=("Segoe UI", 10),
                 text_color=self.COLORS["text"],
                 anchor="w",
                 justify="left",
-            ).grid(row=0, column=0, sticky="w", padx=10, pady=8)
+            ).grid(row=0, column=0, sticky="w", padx=8, pady=4)
 
             actions = ctk.CTkFrame(row, fg_color="transparent")
-            actions.grid(row=0, column=1, sticky="e", padx=8, pady=6)
+            actions.grid(row=0, column=1, sticky="e", padx=4, pady=2)
 
             edit_btn = ctk.CTkButton(
                 actions,
-                text="Edit",
-                width=60,
-                height=28,
-                corner_radius=8,
+                text="✎",
+                width=24,
+                height=24,
+                corner_radius=4,
                 fg_color=self.COLORS["primary"],
                 hover_color=self.COLORS["primary_hover"],
+                font=("Segoe UI", 9),
                 command=lambda idx=rule_index: self._start_edit_rule(idx),
             )
-            edit_btn.pack(side="left", padx=(0, 6))
+            edit_btn.pack(side="left", padx=(0, 4))
 
             delete_btn = ctk.CTkButton(
                 actions,
-                text="Delete",
-                width=64,
-                height=28,
-                corner_radius=8,
+                text="✕",
+                width=24,
+                height=24,
+                corner_radius=4,
                 fg_color=self.COLORS["danger"],
                 hover_color=self.COLORS["danger_hover"],
+                font=("Segoe UI", 9),
                 command=lambda idx=rule_index: self._delete_rule(idx),
             )
             delete_btn.pack(side="left")
@@ -449,9 +498,15 @@ class SettingsDialog:
         self.extension_var.set(rule.get("extension", ""))
         self.target_directory_var.set(rule.get("target_directory", ""))
         self.edit_rule_index = rule_index
-        self.add_or_update_btn.configure(text="Update Rule")
-        self._set_rule_status("Editing selected rule.", is_error=False)
+        self.add_or_update_btn.configure(text="Update")
+        self.cancel_edit_btn.grid()  # Show cancel button
+        self.edit_mode_label.configure(text=f"Editing rule #{rule_index + 1}")
+        self._set_rule_status("", is_error=False)
         self.filename_entry.focus_set()
+
+    def _cancel_edit_mode(self) -> None:
+        """Cancel edit mode and clear the editor."""
+        self._clear_rule_editor()
 
     def _delete_rule(self, rule_index: int) -> None:
         """Delete one custom rule from the editor list."""
