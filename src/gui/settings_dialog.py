@@ -71,6 +71,9 @@ class SettingsDialog:
     
     def _build_ui(self):
         """Build the user interface for the settings dialog."""
+        self.dialog.grid_columnconfigure(0, weight=1)
+        self.dialog.grid_rowconfigure(0, weight=1)
+
         main_frame = ctk.CTkFrame(
             self.dialog,
             fg_color=self.COLORS["surface"],
@@ -78,10 +81,13 @@ class SettingsDialog:
             border_width=1,
             border_color="#D9E0E7",
         )
-        main_frame.pack(fill="both", expand=True, padx=18, pady=18)
+        main_frame.grid(row=0, column=0, sticky="nsew", padx=18, pady=18)
+        main_frame.grid_columnconfigure(0, weight=1)
+        main_frame.grid_rowconfigure(0, weight=1)
+        main_frame.grid_rowconfigure(1, weight=0)
 
         self.tabview = ctk.CTkTabview(main_frame, fg_color=self.COLORS["surface_alt"], height=470)
-        self.tabview.pack(fill="both", expand=True, padx=12, pady=(10, 10))
+        self.tabview.grid(row=0, column=0, sticky="nsew", padx=12, pady=(10, 10))
 
 
         self.general_tab = self.tabview.add("General")
@@ -91,7 +97,7 @@ class SettingsDialog:
         self._build_sorting_rules_tab()
 
         button_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
-        button_frame.pack(fill="x", padx=16, pady=(0, 16))
+        button_frame.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 16))
         button_frame.grid_columnconfigure(0, weight=1)
         button_frame.grid_columnconfigure(1, weight=1)
 
@@ -121,23 +127,46 @@ class SettingsDialog:
 
     def _build_general_tab(self) -> None:
         """Build existing general settings controls."""
+        self.general_tab.grid_columnconfigure(0, weight=1)
+        self.general_tab.grid_rowconfigure(0, weight=0)
+        self.general_tab.grid_rowconfigure(1, weight=1)
+
         form_frame = ctk.CTkFrame(
             self.general_tab,
             fg_color=self.COLORS["surface_alt"],
             corner_radius=8,
         )
-        form_frame.pack(fill="x", padx=8, pady=8)
+        form_frame.grid(row=0, column=0, sticky="new", padx=8, pady=8)
+        form_frame.grid_columnconfigure(0, weight=1)
+        form_frame.grid_rowconfigure(0, weight=0)
+        form_frame.grid_rowconfigure(1, weight=0)
+        form_frame.grid_rowconfigure(2, weight=0)
 
         auto_start_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
-        auto_start_frame.pack(fill="x", padx=8, pady=(8, 4))
+        auto_start_frame.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
+        auto_start_frame.grid_columnconfigure(0, weight=1)
+        auto_start_frame.grid_columnconfigure(1, weight=0)
+        
+        auto_start_info_frame = ctk.CTkFrame(auto_start_frame, fg_color="transparent")
+        auto_start_info_frame.grid(row=0, column=0, sticky="w", padx=8, pady=(4, 2))
+        auto_start_info_frame.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
-            auto_start_frame,
+            auto_start_info_frame,
             text="Auto-start monitoring",
             font=("Segoe UI", 12, "bold"),
             text_color=self.COLORS["text"],
-        ).pack(side="left", pady=4)
+        ).grid(row=0, column=0, sticky="w", pady=(0, 1))
 
+        ctk.CTkLabel(
+            auto_start_info_frame,
+            text="Starts monitoring automatically when SmartSort launches.",
+            font=("Segoe UI", 10),
+            text_color=self.COLORS["muted"],
+            anchor="w",
+            justify="left",
+        ).grid(row=1, column=0, sticky="w")
+        
         auto_start_checkbox = ctk.CTkCheckBox(
             auto_start_frame,
             text="",
@@ -145,26 +174,33 @@ class SettingsDialog:
             fg_color=self.COLORS["primary"],
             hover_color=self.COLORS["primary_hover"],
         )
-        auto_start_checkbox.pack(side="right", pady=4)
+        auto_start_checkbox.grid(row=0, column=1, sticky="e", padx=(0, 8), pady=4)
+
+        # Styled exactly like the first option: info block on left, control on right.
+        monitor_interval_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
+        monitor_interval_frame.grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 4))
+        monitor_interval_frame.grid_columnconfigure(0, weight=1)
+        monitor_interval_frame.grid_columnconfigure(1, weight=0)
+        
+        monitor_interval_info_frame = ctk.CTkFrame(monitor_interval_frame, fg_color="transparent")
+        monitor_interval_info_frame.grid(row=0, column=0, sticky="w", padx=8, pady=(4, 2))
+        monitor_interval_info_frame.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
-            form_frame,
-            text="Starts monitoring automatically when SmartSort launches.",
+            monitor_interval_info_frame,
+            text="Monitoring interval (seconds)",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.COLORS["text"],
+        ).grid(row=0, column=0, sticky="w", pady=(0, 1))
+
+        ctk.CTkLabel(
+            monitor_interval_info_frame,
+            text="Set how often SmartSort checks files. Allowed range: 1 to 3600.",
             font=("Segoe UI", 10),
             text_color=self.COLORS["muted"],
             anchor="w",
             justify="left",
-        ).pack(fill="x", padx=8, pady=(0, 6))
-
-        monitor_interval_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
-        monitor_interval_frame.pack(fill="x", padx=8, pady=(0, 4))
-
-        ctk.CTkLabel(
-            monitor_interval_frame,
-            text="Monitoring interval (seconds)",
-            font=("Segoe UI", 12, "bold"),
-            text_color=self.COLORS["text"],
-        ).pack(side="left", pady=4)
+        ).grid(row=1, column=0, sticky="w")
 
         self.monitor_interval_entry = ctk.CTkEntry(
             monitor_interval_frame,
@@ -178,18 +214,13 @@ class SettingsDialog:
             text_color=self.COLORS["text"],
             font=("Segoe UI", 11),
         )
-        self.monitor_interval_entry.pack(side="right", pady=4)
-
-        ctk.CTkLabel(
-            form_frame,
-            text="Allowed range: 1 to 3600.",
-            font=("Segoe UI", 10),
-            text_color=self.COLORS["muted"],
-            anchor="w",
-        ).pack(fill="x", padx=8, pady=(0, 8))
+        self.monitor_interval_entry.grid(row=0, column=1, sticky="e", padx=(0, 8), pady=4)
 
     def _build_sorting_rules_tab(self) -> None:
         """Build custom sorting rules management UI - ultra compact version."""
+        self.rules_tab.grid_columnconfigure(0, weight=1)
+        self.rules_tab.grid_rowconfigure(3, weight=1)
+
         # Form section header
         form_header = ctk.CTkLabel(
             self.rules_tab,
@@ -198,14 +229,17 @@ class SettingsDialog:
             text_color=self.COLORS["text"],
             anchor="w",
         )
-        form_header.pack(anchor="w", padx=8)
+        form_header.grid(row=0, column=0, sticky="w", padx=8, pady=(8, 4))
 
         # Input form - visually structured rule builder
         input_frame = ctk.CTkFrame(self.rules_tab, fg_color=self.COLORS["surface_alt"], corner_radius=6)
-        input_frame.pack(fill="x", padx=8, pady=(0, 3))
+        input_frame.grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 3))
+        input_frame.grid_columnconfigure(0, weight=1)
+        input_frame.grid_rowconfigure(0, weight=0)
+        input_frame.grid_rowconfigure(1, weight=0)
 
         rule_row = ctk.CTkFrame(input_frame, fg_color="transparent")
-        rule_row.pack(fill="x", padx=6, pady=(4, 2))
+        rule_row.grid(row=0, column=0, sticky="ew", padx=6, pady=(4, 2))
         rule_row.grid_columnconfigure(0, weight=3)
         rule_row.grid_columnconfigure(1, weight=0)
         rule_row.grid_columnconfigure(2, weight=2)
@@ -225,7 +259,7 @@ class SettingsDialog:
             font=("Segoe UI", 11, "bold"),
             text_color=self.COLORS["text"],
             anchor="w",
-        ).pack(anchor="w")
+        ).grid(row=0, column=0, sticky="w")
 
         self.filename_entry = ctk.CTkEntry(
             filename_field,
@@ -237,7 +271,8 @@ class SettingsDialog:
             text_color=self.COLORS["text"],
             font=("Segoe UI", 11),
         )
-        self.filename_entry.pack(fill="x", pady=(2, 0))
+        self.filename_entry.grid(row=1, column=0, sticky="ew", pady=(2, 0))
+        filename_field.grid_columnconfigure(0, weight=1)
 
         extension_field = ctk.CTkFrame(conditions_frame, fg_color="transparent")
         extension_field.grid(row=0, column=1, sticky="ew", padx=(4, 0))
@@ -248,7 +283,7 @@ class SettingsDialog:
             font=("Segoe UI", 11, "bold"),
             text_color=self.COLORS["text"],
             anchor="w",
-        ).pack(anchor="w")
+        ).grid(row=0, column=0, sticky="w")
 
         self.extension_entry = ctk.CTkEntry(
             extension_field,
@@ -260,7 +295,8 @@ class SettingsDialog:
             text_color=self.COLORS["text"],
             font=("Segoe UI", 11),
         )
-        self.extension_entry.pack(fill="x", pady=(2, 0))
+        self.extension_entry.grid(row=1, column=0, sticky="ew", pady=(2, 0))
+        extension_field.grid_columnconfigure(0, weight=1)
 
         # Middle arrow to clarify flow
         ctk.CTkLabel(
@@ -281,7 +317,7 @@ class SettingsDialog:
             font=("Segoe UI", 11, "bold"),
             text_color=self.COLORS["text"],
             anchor="w",
-        ).pack(anchor="w")
+        ).grid(row=0, column=0, sticky="w")
 
         self.target_entry = ctk.CTkEntry(
             destination_field,
@@ -293,11 +329,12 @@ class SettingsDialog:
             text_color=self.COLORS["text"],
             font=("Segoe UI", 11),
         )
-        self.target_entry.pack(fill="x", pady=(2, 0))
+        self.target_entry.grid(row=1, column=0, sticky="ew", pady=(2, 0))
+        destination_field.grid_columnconfigure(0, weight=1)
 
         # Button row below full rule structure
         action_row = ctk.CTkFrame(input_frame, fg_color="transparent")
-        action_row.pack(fill="x", padx=6, pady=(2, 4))
+        action_row.grid(row=1, column=0, sticky="ew", padx=6, pady=(2, 4))
         action_row.grid_columnconfigure(0, weight=1)
         action_row.grid_columnconfigure(1, weight=0)
         action_row.grid_columnconfigure(2, weight=0)
@@ -341,7 +378,9 @@ class SettingsDialog:
 
         # Rules list section - takes up remaining space
         list_header_frame = ctk.CTkFrame(self.rules_tab, fg_color="transparent")
-        list_header_frame.pack(fill="x", padx=8)
+        list_header_frame.grid(row=2, column=0, sticky="ew", padx=8, pady=(0, 2))
+        list_header_frame.grid_columnconfigure(0, weight=0)
+        list_header_frame.grid_columnconfigure(1, weight=1)
 
         ctk.CTkLabel(
             list_header_frame,
@@ -349,7 +388,7 @@ class SettingsDialog:
             font=("Segoe UI", 14, "bold"),
             text_color=self.COLORS["text"],
             anchor="w",
-        ).pack(anchor="w", side="left")
+        ).grid(row=0, column=0, sticky="w")
 
         self.rules_count_label = ctk.CTkLabel(
             list_header_frame,
@@ -358,13 +397,15 @@ class SettingsDialog:
             text_color=self.COLORS["muted"],
             anchor="w",
         )
-        self.rules_count_label.pack(anchor="w", side="left", padx=(2, 0))
+        self.rules_count_label.grid(row=0, column=1, sticky="w", padx=(6, 0))
 
         list_wrapper = ctk.CTkFrame(self.rules_tab, fg_color=self.COLORS["surface_alt"], corner_radius=6)
-        list_wrapper.pack(fill="both", expand=True, padx=8, pady=(0, 4))
+        list_wrapper.grid(row=3, column=0, sticky="nsew", padx=8, pady=(0, 4))
+        list_wrapper.grid_columnconfigure(0, weight=1)
+        list_wrapper.grid_rowconfigure(0, weight=1)
 
         self.rule_list_frame = ctk.CTkScrollableFrame(list_wrapper, fg_color=self.COLORS["surface"])
-        self.rule_list_frame.pack(fill="both", expand=True, padx=4)
+        self.rule_list_frame.grid(row=0, column=0, sticky="nsew", padx=4, pady=4)
 
         self._refresh_rules_list()
 
@@ -458,6 +499,8 @@ class SettingsDialog:
         for child in self.rule_list_frame.winfo_children():
             child.destroy()
 
+        self.rule_list_frame.grid_columnconfigure(0, weight=1)
+
         # Update rule count label
         rule_count = len(self.custom_rules)
         if rule_count == 0:
@@ -474,7 +517,7 @@ class SettingsDialog:
                 font=("Segoe UI", 12),
                 text_color=self.COLORS["muted"],
                 anchor="w",
-            ).pack(fill="x", padx=4, pady=6)
+            ).grid(row=0, column=0, sticky="ew", padx=4, pady=6)
             return
 
         sorted_indices = sorted(
@@ -485,7 +528,7 @@ class SettingsDialog:
         for display_position, rule_index in enumerate(sorted_indices, start=1):
             rule = self.custom_rules[rule_index]
             row = ctk.CTkFrame(self.rule_list_frame, fg_color=self.COLORS["surface_alt"], corner_radius=6)
-            row.pack(fill="x", padx=2, pady=2)
+            row.grid(row=display_position - 1, column=0, sticky="ew", padx=2, pady=2)
             row.grid_columnconfigure(0, weight=1)
 
             ctk.CTkLabel(
@@ -511,7 +554,7 @@ class SettingsDialog:
                 font=("Segoe UI", 11),
                 command=lambda idx=rule_index: self._start_edit_rule(idx),
             )
-            edit_btn.pack(side="left", padx=(0, 4))
+            edit_btn.grid(row=0, column=0, padx=(0, 4))
 
             delete_btn = ctk.CTkButton(
                 actions,
@@ -524,7 +567,7 @@ class SettingsDialog:
                 font=("Segoe UI", 11),
                 command=lambda idx=rule_index: self._delete_rule(idx),
             )
-            delete_btn.pack(side="left")
+            delete_btn.grid(row=0, column=1)
 
     def _start_edit_rule(self, rule_index: int) -> None:
         """Load selected rule into the editor."""
