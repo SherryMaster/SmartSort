@@ -14,7 +14,9 @@ pyinstaller==6.19.0
 pyinstaller-hooks-contrib==2026.2
 pytest==9.0.2
 pytest-cov==7.0.0
+python-lucide==0.2.24
 pywin32-ctypes==0.2.3
 PyYAML==6.0.3
 setuptools==82.0.0
+vulture==2.16
 watchdog==6.0.0
