@@ -61,7 +61,7 @@ class ActivityLogRow(ctk.CTkFrame):
         super().__init__(
             parent,
             fg_color=style["bg"],
-            corner_radius=10,
+            corner_radius=8,
             border_width=0,
         )
         self.entry = entry
@@ -73,27 +73,27 @@ class ActivityLogRow(ctk.CTkFrame):
         self._icon_manager = IconManager()
         self._icon = self._icon_manager.get(
             ACTIVITY_LOG_TYPE_TO_ICON[entry.log_type],
-            size=16,
+            size=14,
             stroke=style["accent"],
             stroke_width=2.25,
         )
 
         bubble = ctk.CTkFrame(
             self,
-            width=24,
-            height=24,
-            corner_radius=12,
+            width=20,
+            height=20,
+            corner_radius=10,
             fg_color=style["bubble"],
         )
-        bubble.grid(row=0, column=0, rowspan=2, sticky="n", padx=(12, 10), pady=12)
+        bubble.grid(row=0, column=0, rowspan=2, sticky="n", padx=(8, 8), pady=8)
         bubble.grid_propagate(False)
 
         ctk.CTkLabel(
             bubble,
             text="",
             image=self._icon,
-            width=16,
-            height=16,
+            width=14,
+            height=14,
             fg_color="transparent",
         ).place(relx=0.5, rely=0.5, anchor="center")
 
@@ -102,10 +102,10 @@ class ActivityLogRow(ctk.CTkFrame):
             text=entry.display_timestamp,
             font=ACTIVITY_LOG_MONO_FONT,
             text_color=ACTIVITY_LOG_TIMESTAMP_COLOR,
-            width=70,
+            width=64,
             anchor="w",
         )
-        self.timestamp_label.grid(row=0, column=1, sticky="nw", pady=(13, 0))
+        self.timestamp_label.grid(row=0, column=1, sticky="nw", pady=(8, 0))
 
         self.badge = ctk.CTkLabel(
             self,
@@ -114,10 +114,10 @@ class ActivityLogRow(ctk.CTkFrame):
             text_color=style["accent"],
             fg_color=style["badge_bg"],
             corner_radius=999,
-            padx=10,
-            pady=4,
+            padx=8,
+            pady=2,
         )
-        self.badge.grid(row=0, column=2, sticky="nw", padx=(10, 0), pady=(11, 0))
+        self.badge.grid(row=0, column=2, sticky="nw", padx=(8, 0), pady=(7, 0))
 
         self.message_box = tk.Text(
             self,
@@ -135,7 +135,7 @@ class ActivityLogRow(ctk.CTkFrame):
             padx=0,
             pady=0,
         )
-        self.message_box.grid(row=0, column=3, rowspan=2, sticky="nsew", padx=(12, 12), pady=(10, 11))
+        self.message_box.grid(row=0, column=3, rowspan=2, sticky="nsew", padx=(8, 8), pady=(6, 8))
         rendered_message = self._render_message(entry)
         self.message_box.insert("1.0", rendered_message)
         self.message_box.tag_configure(
@@ -156,8 +156,8 @@ class ActivityLogRow(ctk.CTkFrame):
             widget.bind("<Leave>", self._on_leave)
 
     def _estimate_height(self, message: str) -> int:
-        line_count = max(1, math.ceil(len(message) / 76))
-        return min(4, line_count)
+        line_count = max(1, math.ceil(len(message) / 88))
+        return min(3, line_count)
 
     def _render_message(self, entry: LogEntry) -> str:
         if entry.log_type == "success" and entry.filename and entry.destination_path:
@@ -199,7 +199,7 @@ class ActivityLogRow(ctk.CTkFrame):
         if visible:
             if self._separator is None:
                 self._separator = ctk.CTkFrame(self, height=1, fg_color=ACTIVITY_LOG_BORDER, corner_radius=0)
-                self._separator.grid(row=2, column=1, columnspan=3, sticky="ew", padx=(2, 12), pady=(0, 0))
+                self._separator.grid(row=2, column=1, columnspan=3, sticky="ew", padx=(0, 8), pady=(0, 0))
         elif self._separator is not None:
             self._separator.destroy()
             self._separator = None
@@ -237,7 +237,7 @@ class ActivityLogList(ctk.CTkScrollableFrame):
     def append_entry(self, entry: object) -> None:
         normalized = normalize_log_entry(entry)
         row = ActivityLogRow(self, normalized)
-        row.grid(row=len(self._rows), column=0, sticky="ew", padx=0, pady=(0, 8))
+        row.grid(row=len(self._rows), column=0, sticky="ew", padx=0, pady=(0, 4))
         if self._rows:
             self._rows[-1].set_separator(True)
         self._rows.append(row)

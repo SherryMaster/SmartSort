@@ -146,7 +146,7 @@ class LogViewerDialog:
             font=("Segoe UI", 18, "bold"),
             text_color=COLORS["text"],
         )
-        title_label.pack(anchor="w", padx=14, pady=(14, 2))
+        title_label.pack(anchor="w", padx=12, pady=(12, 2))
 
         subtitle = ctk.CTkLabel(
             main,
@@ -154,10 +154,10 @@ class LogViewerDialog:
             font=("Segoe UI", 11),
             text_color=COLORS["muted"],
         )
-        subtitle.pack(anchor="w", padx=14, pady=(0, 10))
+        subtitle.pack(anchor="w", padx=12, pady=(0, 8))
 
         activity_log = ActivityLogList(main, height=360)
-        activity_log.pack(fill="both", expand=True, padx=14, pady=(0, 10))
+        activity_log.pack(fill="both", expand=True, padx=12, pady=(0, 8))
         activity_log.set_entries(list(reversed(log_entries)))
 
         close_btn = ctk.CTkButton(

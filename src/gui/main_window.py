@@ -262,10 +262,10 @@ class MainWindow:
             text="Activity Log",
             font=("Segoe UI", 13, "bold"),
             text_color=self.COLORS["text"],
-        ).grid(row=0, column=0, sticky="w", padx=12, pady=(10, 8))
+        ).grid(row=0, column=0, sticky="w", padx=10, pady=(8, 6))
 
         self.activity_log = ActivityLogList(log_card, height=260)
-        self.activity_log.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 12))
+        self.activity_log.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 10))
 
     def _on_select_folder_clicked(self) -> None:
         """Handle the Select Folder button click."""
