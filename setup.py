@@ -24,6 +24,8 @@ setup(
         "watchdog>=3.0.0",
         "Pillow>=10.1.0",
         "pyaml>=23.12.0",
+        "python-lucide>=0.2.24",
+        "CairoSVG>=2.7.0",
     ],
     entry_points={
         "console_scripts": [

@@ -7,6 +7,7 @@ import logging
 from typing import Callable
 
 from gui.dialogs import UndoConfirmDialog, LogViewerDialog
+from gui.theme import COLORS, ICON_SIZE_BUTTON, IconManager
 
 logger = logging.getLogger(__name__)
 
@@ -14,21 +15,7 @@ logger = logging.getLogger(__name__)
 class MainWindow:
     """Main application window for SmartSort."""
 
-    COLORS = {
-        "bg": "#F4F6F8",
-        "surface": "#FFFFFF",
-        "surface_alt": "#EDF2F7",
-        "primary": "#0F6CBD",
-        "primary_hover": "#0C568F",
-        "success": "#198754",
-        "success_hover": "#13663F",
-        "warning": "#B7791F",
-        "warning_hover": "#8C5E18",
-        "danger": "#C0392B",
-        "danger_hover": "#992D22",
-        "muted": "#5F6B7A",
-        "text": "#1F2A37",
-    }
+    COLORS = COLORS
 
     def __init__(self, width: int = 900, height: int = 600) -> None:
         """Initialize the main window."""
@@ -50,6 +37,9 @@ class MainWindow:
         self.on_view_logs: Callable | None = None
 
         self.monitoring_active = False
+        self.icons = IconManager()
+        self.start_monitor_icon = self.icons.get("play", size=ICON_SIZE_BUTTON)
+        self.stop_monitor_icon = self.icons.get("square", size=ICON_SIZE_BUTTON)
 
         self._build_ui()
 
@@ -120,6 +110,8 @@ class MainWindow:
         self.select_btn = ctk.CTkButton(
             sidebar,
             text="Choose Folder",
+            image=self.icons.get("folder-open", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=self._on_select_folder_clicked,
             height=40,
             corner_radius=10,
@@ -132,6 +124,8 @@ class MainWindow:
         self.monitor_btn = ctk.CTkButton(
             sidebar,
             text="Start Monitoring",
+            image=self.start_monitor_icon,
+            compound="left",
             command=self._on_monitor_toggled,
             height=40,
             corner_radius=10,
@@ -144,6 +138,8 @@ class MainWindow:
         self.run_now_btn = ctk.CTkButton(
             sidebar,
             text="Run Sort Now",
+            image=self.icons.get("zap", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=self._on_run_now_clicked,
             height=38,
             corner_radius=10,
@@ -156,6 +152,8 @@ class MainWindow:
         self.undo_btn = ctk.CTkButton(
             sidebar,
             text="Undo Last Action",
+            image=self.icons.get("undo-2", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=self._on_undo_clicked,
             state="disabled",
             height=38,
@@ -169,6 +167,8 @@ class MainWindow:
         self.view_logs_btn = ctk.CTkButton(
             sidebar,
             text="View History",
+            image=self.icons.get("history", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=self._on_view_logs_clicked,
             height=38,
             corner_radius=10,
@@ -186,6 +186,8 @@ class MainWindow:
         self.settings_btn = ctk.CTkButton(
             tools_row,
             text="Settings",
+            image=self.icons.get("settings", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=self._on_settings_clicked,
             height=36,
             corner_radius=10,
@@ -198,6 +200,8 @@ class MainWindow:
         self.exit_btn = ctk.CTkButton(
             tools_row,
             text="Exit",
+            image=self.icons.get("log-out", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=self.window.quit,
             height=36,
             corner_radius=10,
@@ -323,6 +327,7 @@ class MainWindow:
             )
             self.monitor_btn.configure(
                 text="Stop Monitoring",
+                image=self.stop_monitor_icon,
                 fg_color=self.COLORS["danger"],
                 hover_color=self.COLORS["danger_hover"],
             )
@@ -334,6 +339,7 @@ class MainWindow:
             )
             self.monitor_btn.configure(
                 text="Start Monitoring",
+                image=self.start_monitor_icon,
                 fg_color=self.COLORS["success"],
                 hover_color=self.COLORS["success_hover"],
             )

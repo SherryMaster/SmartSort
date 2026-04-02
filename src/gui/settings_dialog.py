@@ -12,22 +12,17 @@ try:
 except ModuleNotFoundError:
     from utils.validators import Validators
 
+try:
+    from src.gui.theme import COLORS, ICON_SIZE_BUTTON, ICON_SIZE_COMPACT, IconManager
+except ModuleNotFoundError:
+    from gui.theme import COLORS, ICON_SIZE_BUTTON, ICON_SIZE_COMPACT, IconManager
+
 logger = logging.getLogger(__name__)
 
 class SettingsDialog:
     """Settings dialog for configuring SmartSort."""
 
-    COLORS = {
-        "bg": "#F4F6F8",
-        "surface": "#FFFFFF",
-        "surface_alt": "#EDF2F7",
-        "primary": "#0F6CBD",
-        "primary_hover": "#0C568F",
-        "danger": "#C0392B",
-        "danger_hover": "#992D22",
-        "text": "#1F2A37",
-        "muted": "#5F6B7A",
-    }
+    COLORS = COLORS
     
     def __init__(self, parent, current_config: Dict[str, Any], on_save: Callable[[Dict[str, Any]], None]) -> None:
         """Initialize the settings dialog with parent window, config, and save callback."""
@@ -37,6 +32,10 @@ class SettingsDialog:
         self.on_save = on_save
         self.edit_rule_index: Optional[int] = None
         self.custom_rules: List[Dict[str, str]] = []
+        self.icons = IconManager()
+
+        self.add_rule_icon = self.icons.get("plus", size=ICON_SIZE_COMPACT)
+        self.update_rule_icon = self.icons.get("save", size=ICON_SIZE_COMPACT)
         
         self.dialog = ctk.CTkToplevel(self.parent)
         self.dialog.title("Settings")
@@ -104,6 +103,8 @@ class SettingsDialog:
         save_btn = ctk.CTkButton(
             button_frame,
             text="Save Changes",
+            image=self.icons.get("save", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=self._save,
             height=38,
             corner_radius=10,
@@ -116,6 +117,8 @@ class SettingsDialog:
         cancel_btn = ctk.CTkButton(
             button_frame,
             text="Cancel",
+            image=self.icons.get("x", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=self._cancel,
             height=38,
             corner_radius=10,
@@ -342,8 +345,10 @@ class SettingsDialog:
         self.add_or_update_btn = ctk.CTkButton(
             action_row,
             text="Add",
+            image=self.add_rule_icon,
+            compound="left",
             command=self._add_or_update_rule,
-            width=60,
+            width=92,
             height=28,
             corner_radius=4,
             fg_color=self.COLORS["primary"],
@@ -354,9 +359,11 @@ class SettingsDialog:
 
         self.cancel_edit_btn = ctk.CTkButton(
             action_row,
-            text="✕",
+            text="Cancel",
+            image=self.icons.get("x", size=ICON_SIZE_COMPACT),
+            compound="left",
             command=self._cancel_edit_mode,
-            width=28,
+            width=88,
             height=28,
             corner_radius=4,
             fg_color=self.COLORS["danger"],
@@ -460,7 +467,7 @@ class SettingsDialog:
         self.extension_var.set("")
         self.target_directory_var.set("")
         self.edit_rule_index = None
-        self.add_or_update_btn.configure(text="Add")
+        self.add_or_update_btn.configure(text="Add", image=self.add_rule_icon)
         self.cancel_edit_btn.grid_remove()  # Hide cancel button
         self._set_rule_status("", is_error=False)
 
@@ -545,8 +552,10 @@ class SettingsDialog:
 
             edit_btn = ctk.CTkButton(
                 actions,
-                text="✎",
-                width=24,
+                text="Edit",
+                image=self.icons.get("pencil", size=ICON_SIZE_COMPACT),
+                compound="left",
+                width=64,
                 height=24,
                 corner_radius=4,
                 fg_color=self.COLORS["primary"],
@@ -558,8 +567,10 @@ class SettingsDialog:
 
             delete_btn = ctk.CTkButton(
                 actions,
-                text="✕",
-                width=24,
+                text="Delete",
+                image=self.icons.get("trash-2", size=ICON_SIZE_COMPACT),
+                compound="left",
+                width=78,
                 height=24,
                 corner_radius=4,
                 fg_color=self.COLORS["danger"],
@@ -576,7 +587,7 @@ class SettingsDialog:
         self.extension_var.set(rule.get("extension", ""))
         self.target_directory_var.set(rule.get("target_directory", ""))
         self.edit_rule_index = rule_index
-        self.add_or_update_btn.configure(text="Update")
+        self.add_or_update_btn.configure(text="Update", image=self.update_rule_icon)
         self.cancel_edit_btn.grid()  # Show cancel button
         self._set_rule_status("", is_error=False)
         self.filename_entry.focus_set()

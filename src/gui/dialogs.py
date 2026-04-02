@@ -5,18 +5,7 @@ Dialog Windows - Confirmation and info dialogs.
 import customtkinter as ctk
 from typing import Callable
 
-
-COLORS = {
-    "bg": "#F4F6F8",
-    "surface": "#FFFFFF",
-    "surface_alt": "#EDF2F7",
-    "primary": "#0F6CBD",
-    "primary_hover": "#0C568F",
-    "danger": "#C0392B",
-    "danger_hover": "#992D22",
-    "text": "#1F2A37",
-    "muted": "#5F6B7A",
-}
+from gui.theme import COLORS, ICON_SIZE_BUTTON, IconManager
 
 class UndoConfirmDialog:
     """Confirmation dialog for undo operations."""
@@ -25,6 +14,7 @@ class UndoConfirmDialog:
                  on_confirm: Callable):
         """Initialize undo confirm dialog."""
         self.result = False
+        icons = IconManager()
 
         dialog = ctk.CTkToplevel(parent)
         dialog.title("Confirm Undo")
@@ -80,6 +70,8 @@ class UndoConfirmDialog:
         confirm_btn = ctk.CTkButton(
             button_frame,
             text="Undo",
+            image=icons.get("undo-2", size=ICON_SIZE_BUTTON),
+            compound="left",
             fg_color=COLORS["primary"],
             hover_color=COLORS["primary_hover"],
             height=36,
@@ -94,6 +86,8 @@ class UndoConfirmDialog:
         cancel_btn = ctk.CTkButton(
             button_frame,
             text="Cancel",
+            image=icons.get("x", size=ICON_SIZE_BUTTON),
+            compound="left",
             fg_color=COLORS["danger"],
             hover_color=COLORS["danger_hover"],
             height=36,
@@ -115,6 +109,7 @@ class LogViewerDialog:
     
     def __init__(self, parent, log_entries: list):
         """Initialize log viewer dialog."""
+        icons = IconManager()
         dialog = ctk.CTkToplevel(parent)
         dialog.title("Action History")
         dialog.geometry("760x520")
@@ -179,6 +174,8 @@ class LogViewerDialog:
         close_btn = ctk.CTkButton(
             main,
             text="Close",
+            image=icons.get("check", size=ICON_SIZE_BUTTON),
+            compound="left",
             command=_close_dialog,
             fg_color=COLORS["primary"],
             hover_color=COLORS["primary_hover"],
