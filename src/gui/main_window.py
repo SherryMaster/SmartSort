@@ -4,8 +4,9 @@ Main Application Window - CustomTkinter based GUI.
 
 import customtkinter as ctk
 import logging
-from typing import Callable
+from typing import Callable, Sequence
 
+from gui.activity_log import ActivityLogList
 from gui.dialogs import UndoConfirmDialog, LogViewerDialog
 from gui.theme import COLORS, ICON_SIZE_BUTTON, IconManager
 
@@ -263,19 +264,8 @@ class MainWindow:
             text_color=self.COLORS["text"],
         ).grid(row=0, column=0, sticky="w", padx=12, pady=(10, 8))
 
-        self.log_textbox = ctk.CTkTextbox(
-            log_card,
-            corner_radius=8,
-            state="disabled",
-            fg_color="#F8FAFC",
-            border_width=1,
-            border_color="#DDE4EC",
-            text_color="#213547",
-            font=("Consolas", 11),
-            activate_scrollbars=True,
-            wrap="word",
-        )
-        self.log_textbox.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 12))
+        self.activity_log = ActivityLogList(log_card, height=260)
+        self.activity_log.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 12))
 
     def _on_select_folder_clicked(self) -> None:
         """Handle the Select Folder button click."""
@@ -344,12 +334,9 @@ class MainWindow:
                 hover_color=self.COLORS["success_hover"],
             )
 
-    def add_log_entry(self, message: str):
+    def add_log_entry(self, message: object):
         """Add entry to activity log."""
-        self.log_textbox.configure(state="normal")
-        self.log_textbox.insert("end", f"{message}\n")
-        self.log_textbox.see("end")
-        self.log_textbox.configure(state="disabled")
+        self.activity_log.append_entry(message)
 
     def dispatch_to_ui(self, callback: Callable[[], None]) -> None:
         """Dispatch callback on UI event loop for thread safety."""
@@ -383,7 +370,7 @@ class MainWindow:
         """Show undo confirmation dialog with action description and confirm callback."""
         UndoConfirmDialog(self.window, action_description, on_confirm)
 
-    def show_log_viewer(self, log_entries: list) -> None:
+    def show_log_viewer(self, log_entries: Sequence[object]) -> None:
         """Show log viewer dialog with a list of log entries."""
         LogViewerDialog(self.window, log_entries)
 

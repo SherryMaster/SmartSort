@@ -3,8 +3,10 @@ Dialog Windows - Confirmation and info dialogs.
 """
 
 import customtkinter as ctk
-from typing import Callable
+from typing import Callable, Sequence
 
+from core.log_events import LogEntry
+from gui.activity_log import ActivityLogList
 from gui.theme import COLORS, ICON_SIZE_BUTTON, IconManager
 
 class UndoConfirmDialog:
@@ -107,7 +109,7 @@ class UndoConfirmDialog:
 class LogViewerDialog:
     """Dialog for viewing detailed logs."""
     
-    def __init__(self, parent, log_entries: list):
+    def __init__(self, parent, log_entries: Sequence[object]):
         """Initialize log viewer dialog."""
         icons = IconManager()
         dialog = ctk.CTkToplevel(parent)
@@ -154,22 +156,9 @@ class LogViewerDialog:
         )
         subtitle.pack(anchor="w", padx=14, pady=(0, 10))
 
-        text_box = ctk.CTkTextbox(
-            main,
-            state="disabled",
-            fg_color="#F8FAFC",
-            border_width=1,
-            border_color="#DDE4EC",
-            text_color="#213547",
-            corner_radius=8,
-            font=("Consolas", 11),
-        )
-        text_box.pack(fill="both", expand=True, padx=14, pady=(0, 10))
-
-        text_box.configure(state="normal")
-        for entry in reversed(log_entries):
-            text_box.insert("end", f"{entry}\n")
-        text_box.configure(state="disabled")
+        activity_log = ActivityLogList(main, height=360)
+        activity_log.pack(fill="both", expand=True, padx=14, pady=(0, 10))
+        activity_log.set_entries(list(reversed(log_entries)))
 
         close_btn = ctk.CTkButton(
             main,
@@ -205,7 +194,10 @@ if __name__ == "__main__":
     import datetime
     root = ctk.CTk()
     sample_logs = [
-        f"{datetime.datetime.now() - datetime.timedelta(minutes=i)}: Moved file 'example_{i}.txt' to 'Documents/'"
+        LogEntry.from_text(
+            f"SUCCESS: example_{i}.txt -> Documents",
+            timestamp=datetime.datetime.now() - datetime.timedelta(minutes=i),
+        )
         for i in range(1, 21)
     ]
     LogViewerDialog(root, sample_logs)

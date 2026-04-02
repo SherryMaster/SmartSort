@@ -40,6 +40,60 @@ COLORS = {
     "text": "#1F2A37",
 }
 
+ACTIVITY_LOG_BG = "#F8FAFC"
+ACTIVITY_LOG_BORDER = "#E2E8F0"
+ACTIVITY_LOG_HOVER = "#F1F5F9"
+ACTIVITY_LOG_TIMESTAMP_COLOR = "#64748B"
+ACTIVITY_LOG_MESSAGE_COLOR = "#1E293B"
+ACTIVITY_LOG_SCROLLBAR_TRACK = "#E2E8F0"
+ACTIVITY_LOG_SCROLLBAR_BUTTON = "#CBD5E1"
+ACTIVITY_LOG_SCROLLBAR_BUTTON_HOVER = "#94A3B8"
+
+ACTIVITY_LOG_BASE_FONT = ("Segoe UI", 10)
+ACTIVITY_LOG_MONO_FONT = ("JetBrains Mono", 10)
+ACTIVITY_LOG_BADGE_FONT = ("Segoe UI", 9, "bold")
+
+ACTIVITY_LOG_STYLES = {
+    "info": {
+        "accent": "#3B82F6",
+        "bg": ACTIVITY_LOG_BG,
+        "badge_bg": "#DBEAFE",
+        "bubble": "#DBEAFE",
+    },
+    "success": {
+        "accent": "#10B981",
+        "bg": "#F0FDF4",
+        "badge_bg": "#D1FAE5",
+        "bubble": "#D1FAE5",
+    },
+    "undo": {
+        "accent": "#8B5CF6",
+        "bg": "#F5F3FF",
+        "badge_bg": "#EDE9FE",
+        "bubble": "#EDE9FE",
+    },
+    "error": {
+        "accent": "#EF4444",
+        "bg": "#FEF2F2",
+        "badge_bg": "#FEE2E2",
+        "bubble": "#FEE2E2",
+    },
+    "monitoring": {
+        "accent": "#0D9488",
+        "bg": ACTIVITY_LOG_BG,
+        "badge_bg": "#CCFBF1",
+        "bubble": "#CCFBF1",
+    },
+}
+
+ACTIVITY_LOG_TYPE_TO_ICON = {
+    "info": "info",
+    "success": "check",
+    "undo": "rotate-ccw",
+    "error": "x",
+    "monitoring": "activity",
+}
+
 ICON_SIZE_BUTTON = 16
 ICON_SIZE_COMPACT = 14
 

@@ -4,7 +4,7 @@ Core interfaces for decoupling business logic from UI implementations.
 
 from __future__ import annotations
 
-from typing import Callable, Protocol
+from typing import Any, Callable, Protocol, Sequence
 
 
 class SmartSortView(Protocol):
@@ -28,7 +28,7 @@ class SmartSortView(Protocol):
     def set_monitoring_status(self, active: bool) -> None:
         """Render monitoring status."""
 
-    def add_log_entry(self, message: str) -> None:
+    def add_log_entry(self, message: Any) -> None:
         """Append an activity line to the UI log."""
 
     def enable_undo_button(self, enable: bool = True) -> None:
@@ -37,7 +37,7 @@ class SmartSortView(Protocol):
     def prompt_undo_confirmation(self, action_description: str, on_confirm: Callable[[], None]) -> None:
         """Show undo confirmation dialog with action description and confirm callback."""
 
-    def show_log_viewer(self, log_entries: list) -> None:
+    def show_log_viewer(self, log_entries: Sequence[Any]) -> None:
         """Show log viewer dialog with a list of log entries."""
 
     def dispatch_to_ui(self, callback: Callable[[], None]) -> None:

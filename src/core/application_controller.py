@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from core.interfaces import SmartSortView
+from core.log_events import LogEntry
 from core.scheduler import TaskScheduler
 from core.sorting_service import SortingService
 from core.undo_manager import UndoManager
@@ -215,7 +216,7 @@ class ApplicationController:
         """Show the log viewer dialog with recent actions."""
         log_entries = self.undo.get_undo_history(limit=50)
         if not log_entries:
-            log_entries = ["No actions recorded yet."]
+            log_entries = [LogEntry.from_text("No actions recorded yet.")]
         self.view.show_log_viewer(log_entries)
 
     def shutdown(self) -> None:
@@ -255,7 +256,7 @@ class ApplicationController:
     def _on_file_deleted(self, file_path: str) -> None:
         self._log(f"File removed: {Path(file_path).name}")
 
-    def _on_sort_progress(self, message: str) -> None:
+    def _on_sort_progress(self, message: object) -> None:
         self._log(message)
 
     def _stop_watcher_if_running(self) -> None:
@@ -275,8 +276,9 @@ class ApplicationController:
         safe, _ = SafetyChecks.check_destination_safety(folder)
         return safe
 
-    def _log(self, message: str) -> None:
-        self.view.dispatch_to_ui(lambda: self.view.add_log_entry(message))
+    def _log(self, message: object) -> None:
+        entry = message if isinstance(message, LogEntry) else LogEntry.from_text(str(message))
+        self.view.dispatch_to_ui(lambda: self.view.add_log_entry(entry))
 
     def _set_undo_enabled(self, enabled: bool) -> None:
         self.view.dispatch_to_ui(lambda: self.view.enable_undo_button(enabled))

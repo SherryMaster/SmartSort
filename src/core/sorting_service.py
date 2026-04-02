@@ -8,12 +8,14 @@ from typing import Optional, Tuple, Callable
 
 try:
     from src.core.file_service import FileService
+    from src.core.log_events import LogEntry
     from src.core.rule_engine import RuleEngine
     from src.utils.history_manager import HistoryManager
     from src.utils.safety_checks import SafetyChecks
     from src.utils.validators import Validators
 except ModuleNotFoundError:
     from core.file_service import FileService
+    from core.log_events import LogEntry
     from core.rule_engine import RuleEngine
     from utils.history_manager import HistoryManager
     from utils.safety_checks import SafetyChecks
@@ -33,7 +35,7 @@ class SortingService:
         self.rule_engine = rule_engine
         self.file_service = file_service
         self.history = history_manager
-        self.on_progress: Optional[Callable[[str], None]] = None
+        self.on_progress: Optional[Callable[[object], None]] = None
     
     def sort_directory(self, directory: str) -> Tuple[int, int, int]:
         """
@@ -154,6 +156,6 @@ class SortingService:
         if not self.on_progress:
             return
         try:
-            self.on_progress(message)
+            self.on_progress(LogEntry.from_text(message))
         except Exception as exc:
             logger.error(f"Progress callback failed: {exc}")

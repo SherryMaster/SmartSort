@@ -8,9 +8,11 @@ from pathlib import Path
 from typing import Optional, List
 
 try:
+    from src.core.log_events import LogEntry
     from src.utils.history_manager import Action, HistoryManager
     from src.core.file_service import FileService
 except ModuleNotFoundError:
+    from core.log_events import LogEntry
     from utils.history_manager import Action, HistoryManager
     from core.file_service import FileService
 
@@ -168,7 +170,7 @@ class UndoManager:
         else:
             return f"{action.action_type.title()}: {source_name}"
     
-    def get_undo_history(self, limit: int = 20) -> List[str]:
+    def get_undo_history(self, limit: int = 20) -> List[LogEntry]:
         """
         Retrieve the undo history with an optional limit.
         
@@ -176,9 +178,7 @@ class UndoManager:
             limit (int, optional): Maximum number of history entries to retrieve. 
                                   Defaults to 20.
         Returns:
-            List[str]: A list of formatted history entries, each containing the 
-                       timestamp, action type, and source file name. Format is 
-                       "TIMESTAMP: ACTION_TYPE - FILENAME".
+            List[LogEntry]: Structured history entries in chronological order.
         Example:
             >>> history = manager.get_undo_history(limit=10)
             >>> print(history[0])
@@ -186,6 +186,5 @@ class UndoManager:
         """
         
         history = self.history.get_history(limit)
-        return [f"{h['timestamp']}: {h['action_type']} - {Path(h['source_path']).name}"
-                for h in history]
+        return [LogEntry.from_history_record(h) for h in history]
     
