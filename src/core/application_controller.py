@@ -5,6 +5,7 @@ Application orchestrator that coordinates monitoring, sorting, and undo operatio
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -37,6 +38,8 @@ class ApplicationController:
         self.sorting = sorting_service
         self.undo = undo_manager
         self.history_dialog = None
+        self._sort_lock = threading.Lock()
+        self._sort_thread: Optional[threading.Thread] = None
 
         self.watcher: Optional[DirectoryWatcher] = None
         self.scheduler = TaskScheduler(
@@ -156,8 +159,10 @@ class ApplicationController:
             self._log(f"Manual sort blocked: {warning}")
             return
 
-        self._log("Running manual sort...")
-        self._run_sort_pass()
+        if not self._start_background_sort():
+            return
+
+        self._log("Running manual sort in the background...")
 
     def on_settings(self) -> None:
         # The app shell owns rendering settings UI and should call apply_settings().
@@ -229,6 +234,30 @@ class ApplicationController:
 
         self.sorting.sort_directory(folder)
 
+    def _start_background_sort(self) -> bool:
+        with self._sort_lock:
+            if self._sort_thread is not None and self._sort_thread.is_alive():
+                self._log("Sorting is already in progress.")
+                return False
+
+            self._sort_thread = threading.Thread(
+                target=self._run_background_sort,
+                name="SmartSortSortWorker",
+                daemon=True,
+            )
+            self._sort_thread.start()
+            return True
+
+    def _run_background_sort(self) -> None:
+        try:
+            self._run_sort_pass()
+        except Exception as exc:
+            logger.error(f"Background sort failed: {exc}")
+            self._log(f"Sorting failed: {exc}")
+        finally:
+            with self._sort_lock:
+                self._sort_thread = None
+
     def _on_file_event(self, file_path: str) -> None:
         folder = self.config.get("monitoring.target_directory", "")
         if not self._is_valid_target(folder):
@@ -270,7 +299,10 @@ class ApplicationController:
 
     def _log(self, message: object) -> None:
         entry = message if isinstance(message, LogEntry) else LogEntry.from_text(str(message))
-        self.view.dispatch_to_ui(lambda: self.view.add_log_entry(entry))
+        try:
+            self.view.dispatch_to_ui(lambda: self.view.add_log_entry(entry))
+        except Exception as exc:
+            logger.debug(f"Skipping UI log dispatch: {exc}")
 
     def _refresh_history_dialog(self) -> None:
         if self.history_dialog is None:
