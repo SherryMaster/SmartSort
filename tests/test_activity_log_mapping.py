@@ -68,12 +68,12 @@ class ActivityLogMappingTests(unittest.TestCase):
 
     def test_undo_text_maps_to_undo_entry(self):
         entry = LogEntry.from_text(
-            "Undid move: restored test1.txt from Desktop\\test export"
+            "Undo action Success: Moved test1.txt -> Desktop\\test export"
         )
 
         self.assertEqual(entry.log_type, "undo")
         self.assertEqual(entry.action_label, "UNDO")
-        self.assertIn("Restored test1.txt to", entry.message)
+        self.assertEqual(entry.message, "Undo action Success: Moved test1.txt -> Desktop\\test export")
 
     def test_history_record_uses_display_timestamp(self):
         entry = LogEntry.from_history_record(
@@ -89,6 +89,7 @@ class ActivityLogMappingTests(unittest.TestCase):
         self.assertEqual(entry.display_timestamp, "14:20:05")
         self.assertEqual(entry.action_label, "SUCCESS")
         self.assertEqual(entry.log_type, "success")
+        self.assertEqual(entry.message, "Moved **test1.txt** -> **test export**")
 
     def test_long_paths_are_truncated_visually(self):
         entry = LogEntry.from_text(
@@ -96,7 +97,7 @@ class ActivityLogMappingTests(unittest.TestCase):
         )
 
         self.assertIn("report.csv", entry.message)
-        self.assertIn("...", entry.message)
+        self.assertIn("Archive", entry.message)
 
     def test_normalize_log_entry_passes_through_structured_entries(self):
         entry = LogEntry(

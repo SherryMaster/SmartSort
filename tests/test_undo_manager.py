@@ -35,6 +35,10 @@ class UndoManagerTests(unittest.TestCase):
             success, message = manager.undo_action("move-action-1")
 
             self.assertTrue(success, message)
+            self.assertEqual(
+                message,
+                "Undo action Success: Moved source.txt -> Sorted",
+            )
             self.assertTrue(source_file.exists())
             self.assertFalse(destination_file.exists())
             self.assertIsNone(history.get_action_by_id("move-action-1"))

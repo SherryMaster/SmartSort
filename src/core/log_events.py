@@ -21,6 +21,7 @@ _SORT_PROGRESS_RE = re.compile(
 _SORT_RESULT_RE = re.compile(
     r"^Sort result:\s*scanned=(?P<scanned>\d+),\s*moved=(?P<moved>\d+),\s*failed=(?P<failed>\d+)$"
 )
+_UNDO_RESULT_RE = re.compile(r"^Undo action\s+(?P<status>Success|Failed):\s*(?P<action>.+)$", re.IGNORECASE)
 
 
 def _bold(value: str) -> str:
@@ -72,6 +73,43 @@ def _display_name(value: str) -> str:
     if not value:
         return value
     return Path(value).name or value.split("\\")[-1] or value.split("/")[-1] or value
+
+
+def _display_destination(value: str) -> str:
+    if not value:
+        return value
+
+    destination = Path(value)
+    if destination.suffix and destination.parent and destination.parent.name:
+        return destination.parent.name
+
+    return _display_name(value) or _display_path(value)
+
+
+def _emphasize(value: str, emphasized: bool) -> str:
+    return _bold(value) if emphasized else value
+
+
+def _format_transition(verb: str, source_path: str, destination_path: str, *, emphasized: bool) -> str:
+    source_name = _display_name(source_path)
+    destination_name = _display_destination(destination_path)
+    return f"{verb} {_emphasize(source_name, emphasized)} -> {_emphasize(destination_name, emphasized)}"
+
+
+def format_action_description(action_type: str, source_path: str, destination_path: str) -> str:
+    normalized = (action_type or "").strip().lower()
+    if normalized == "move":
+        return _format_transition("Moved", source_path, destination_path, emphasized=False)
+    if normalized == "copy":
+        return _format_transition("Copied", source_path, destination_path, emphasized=False)
+    if normalized == "delete":
+        return f"Deleted {_display_name(source_path)}"
+    return f"{normalized.title()}: {_display_name(source_path)}"
+
+
+def format_undo_result_message(success: bool, action_description: str) -> str:
+    status = "Success" if success else "Failed"
+    return f"Undo action {status}: {action_description}"
 
 
 def _normalize_log_type(value: str) -> str:
@@ -183,19 +221,17 @@ class LogEntry:
             source = match.group("source").strip()
             destination = match.group("destination").strip()
             reason = (match.group("reason") or "").strip()
-            source_name = _display_name(source)
-            destination_name = _display_name(destination)
             prefix = f"{index}) " if index else ""
-            message = f"{prefix}{action.title()} {_bold(source_name)} -> {_bold(destination_name)}"
-            if reason:
-                message = f"{message}"
+            message = f"{prefix}{_format_transition(action.title(), source, destination, emphasized=True)}"
+            if reason and action == "failed":
+                message = f"{message}. Reason: {reason}"
             return cls(
                 timestamp=current_timestamp,
                 log_type="success" if action == "moved" else "error",
                 action_label="SUCCESS" if action == "moved" else "ERROR",
                 message=message,
                 raw_text=text,
-                filename=source_name,
+                filename=_display_name(source),
                 source_path=source,
                 destination_path=destination,
             )
@@ -203,15 +239,13 @@ class LogEntry:
         if match := _SUCCESS_RE.match(text):
             source = match.group("source").strip()
             destination = match.group("destination").strip()
-            source_name = _display_name(source)
-            destination_name = _display_path(destination)
             return cls(
                 timestamp=current_timestamp,
                 log_type="success",
                 action_label="SUCCESS",
-                message=f"Moved {source_name} to {destination_name}.",
+                message=_format_transition("Moved", source, destination, emphasized=True),
                 raw_text=text,
-                filename=source_name,
+                filename=_display_name(source),
                 source_path=source,
                 destination_path=destination,
             )
@@ -220,18 +254,16 @@ class LogEntry:
             source = match.group("source").strip()
             destination = match.group("destination").strip()
             reason = (match.group("reason") or "").strip()
-            source_name = _display_name(source)
-            destination_name = _display_path(destination)
-            message = f"Failed to move {source_name} to {destination_name}."
+            message = _format_transition("Failed", source, destination, emphasized=True)
             if reason:
-                message = f"{message} {reason}"
+                message = f"{message}. Reason: {reason}"
             return cls(
                 timestamp=current_timestamp,
                 log_type="error",
                 action_label="ERROR",
                 message=message,
                 raw_text=text,
-                filename=source_name,
+                filename=_display_name(source),
                 source_path=source,
                 destination_path=destination,
             )
@@ -350,6 +382,18 @@ class LogEntry:
                 raw_text=text,
             )
 
+        if match := _UNDO_RESULT_RE.match(text):
+            status = (match.group("status") or "").strip().lower()
+            action_description = (match.group("action") or "").strip()
+            return cls(
+                timestamp=current_timestamp,
+                log_type="undo" if status == "success" else "error",
+                action_label="UNDO" if status == "success" else "ERROR",
+                message=text,
+                raw_text=text,
+                filename=_display_name(action_description),
+            )
+
         if lowered.startswith("✓ undid move:") or lowered.startswith("undid move:"):
             filename = ""
             destination = ""
@@ -390,25 +434,15 @@ class LogEntry:
         filename = _display_name(source_path)
         undoable = _is_undoable_action(action_type, status)
 
-        if action_type == "move":
-            destination_name = _display_path(destination_path)
-            message = f"Moved {filename} to {destination_name}."
-            action_label = "SUCCESS" if status == "success" else action_type.upper()
-            return cls(
-                timestamp=timestamp,
-                log_type=status,
-                action_label=action_label,
-                message=message,
-                raw_text=message,
-                filename=filename,
-                source_path=source_path,
-                destination_path=destination_path,
-                action_id=action_id,
-                undoable=undoable,
-            )
+        if action_type in {"move", "copy"}:
+            verb = "Moved" if action_type == "move" else "Copied"
+            message = _format_transition(verb, source_path, destination_path, emphasized=True)
+        elif action_type == "delete":
+            message = f"Deleted {_bold(filename)}"
+        else:
+            message = f"{action_type.upper().title()}: {filename}"
 
-        action_label = action_type.upper()
-        message = f"{action_label.title()}: {filename}"
+        action_label = "SUCCESS" if status == "success" else ("ERROR" if status == "error" else action_type.upper())
         return cls(
             timestamp=timestamp,
             log_type=status,

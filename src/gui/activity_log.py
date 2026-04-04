@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 import tkinter as tk
+import tkinter.font as tkfont
 from typing import Callable, Sequence
 
 import customtkinter as ctk
@@ -172,6 +173,7 @@ class ActivityLogRow(ctk.CTkFrame):
             widget.bind("<Leave>", self._on_leave)
 
         self.message_box.bind("<Configure>", self._on_message_configure)
+        self.bind("<Configure>", self._on_message_configure)
         self.after_idle(self._sync_message_height)
 
         if self._clickable:
@@ -201,16 +203,75 @@ class ActivityLogRow(ctk.CTkFrame):
             self.message_box.insert("end", message[position:])
 
     def _sync_message_height(self) -> None:
+        if not self.winfo_exists() or not self.message_box.winfo_exists():
+            return
+
+        width = self.message_box.winfo_width()
+        if width <= 1:
+            self.after(16, self._sync_message_height)
+            return
+
         try:
             self.message_box.update_idletasks()
-            display_lines = self.message_box.count("1.0", "end-1c", "displaylines")
-            height = int(display_lines[0]) if display_lines else 1
+            text_font = tkfont.Font(font=self.message_box.cget("font"))
+            padding_x = int(self.message_box.cget("padx") or 0)
+            available_width = max(1, width - (padding_x * 2))
+            height = self._calculate_wrapped_height(self.message_box.get("1.0", "end-1c"), text_font, available_width)
         except Exception:
             height = self._fallback_height(self.message_box.get("1.0", "end-1c"))
 
         height = max(1, height)
         if int(self.message_box.cget("height")) != height:
             self.message_box.configure(height=height)
+
+    def _calculate_wrapped_height(self, message: str, text_font: tkfont.Font, available_width: int) -> int:
+        total_lines = 0
+        paragraphs = message.splitlines() or [message]
+
+        for paragraph in paragraphs:
+            if not paragraph:
+                total_lines += 1
+                continue
+
+            total_lines += self._count_wrapped_lines(paragraph, text_font, available_width)
+
+        return total_lines or 1
+
+    def _count_wrapped_lines(self, paragraph: str, text_font: tkfont.Font, available_width: int) -> int:
+        line_count = 1
+        current_width = 0
+
+        for token in re.split(r"(\s+)", paragraph):
+            if not token:
+                continue
+
+            token_width = text_font.measure(token)
+            if token.isspace():
+                if current_width == 0:
+                    continue
+                current_width += token_width
+                continue
+
+            if current_width and current_width + token_width > available_width:
+                line_count += 1
+                current_width = 0
+
+            if token_width <= available_width:
+                current_width += token_width
+                continue
+
+            for character in token:
+                character_width = text_font.measure(character)
+                if current_width and current_width + character_width > available_width:
+                    line_count += 1
+                    current_width = 0
+
+                current_width += character_width
+                if current_width >= available_width:
+                    line_count += 1
+                    current_width = 0
+
+        return line_count
 
     def _on_message_configure(self, _event: tk.Event) -> None:
         self.after_idle(self._sync_message_height)

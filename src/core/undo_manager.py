@@ -8,11 +8,11 @@ from pathlib import Path
 from typing import Optional, List, Union
 
 try:
-    from src.core.log_events import LogEntry
+    from src.core.log_events import LogEntry, format_action_description, format_undo_result_message
     from src.utils.history_manager import Action, HistoryManager
     from src.core.file_service import FileService
 except ModuleNotFoundError:
-    from core.log_events import LogEntry
+    from core.log_events import LogEntry, format_action_description, format_undo_result_message
     from utils.history_manager import Action, HistoryManager
     from core.file_service import FileService
 
@@ -35,27 +35,37 @@ class UndoManager:
         """
         action = self._resolve_action(action_or_id)
         if action is None:
-            return False, "No matching action to undo"
+            return False, format_undo_result_message(False, "No matching action")
+
+        action_description = format_action_description(
+            action.action_type,
+            action.source_path,
+            action.destination_path,
+        )
 
         if not self.history.is_action_undoable(action):
-            return False, f"Action cannot be undone: {action.action_type}"
+            return False, f"{format_undo_result_message(False, action_description)}. Reason: action is not undoable"
 
         try:
             if action.action_type == "move": 
-                success, message = self._undo_move(action)
+                success, reason = self._undo_move(action)
             elif action.action_type == "copy":
-                success, message = self._undo_copy(action)
+                success, reason = self._undo_copy(action)
             elif action.action_type == "delete":
-                success, message = self._undo_delete(action)
+                success, reason = self._undo_delete(action)
             else:
-                return False, f"Unknown action type: {action.action_type}"
+                return False, f"{format_undo_result_message(False, action_description)}. Reason: unknown action type"
 
             if success and not self.history.remove_action_by_id(action.id):
                 logger.warning(f"Undo succeeded but failed to remove action from history: {action.id}")
-            return success, message
+
+            if success:
+                return True, format_undo_result_message(True, action_description)
+
+            return False, f"{format_undo_result_message(False, action_description)}. Reason: {reason}"
         except Exception as e:
             logger.error(f"Error undoing action: {e}")
-            return False, f"Undo failed: {e}"
+            return False, f"{format_undo_result_message(False, action_description)}. Reason: {e}"
 
     def undo_last_action(self) -> tuple[bool, str]:
         """Undo the most recent action in history."""
@@ -99,9 +109,8 @@ class UndoManager:
 
             
             shutil.move(str(dest_path), str(source_path))
-            msg = f"✓ Undid move: restored {source_path.name} from {dest_path}"
-            logger.info(msg)
-            return True, msg
+            logger.info("Undo move succeeded: %s -> %s", dest_path, source_path)
+            return True, "OK"
         except Exception as e:
             return False, f"Failed to undo move: {e}"
     
@@ -114,9 +123,8 @@ class UndoManager:
                 return False, f"File not found: {action.destination_path}"
 
             dest_path.unlink()
-            msg = f"✓ Deleted copy: {dest_path.name}"
-            logger.info(msg)
-            return True, msg
+            logger.info("Undo copy succeeded by deleting: %s", dest_path)
+            return True, "OK"
         except Exception as e:
             return False, f"Failed to undo copy: {e}"
     
@@ -135,9 +143,8 @@ class UndoManager:
             shutil.copy2(str(backup_path), str(source_path))
             backup_path.unlink()
 
-            msg = f"✓ Restored: {source_path.name}"
-            logger.info(msg)
-            return True, msg
+            logger.info("Undo delete succeeded by restoring: %s", source_path)
+            return True, "OK"
         except Exception as e:
             return False, f"Failed to undo delete: {e}"
     
@@ -163,17 +170,7 @@ class UndoManager:
         if action is None:
             return None
 
-        source_name = Path(action.source_path).name
-        dest_path = action.destination_path
-
-        if action.action_type == "move":
-            return f"Moved '{source_name}' to '{dest_path}'"
-        elif action.action_type == "copy":
-            return f"Copied '{source_name}' to '{dest_path}'"
-        elif action.action_type == "delete":
-            return f"Deleted '{source_name}'"
-        else:
-            return f"{action.action_type.title()}: {source_name}"
+        return format_action_description(action.action_type, action.source_path, action.destination_path)
 
     def _resolve_action(self, action_or_id: Union[Action, str]) -> Optional[Action]:
         if isinstance(action_or_id, Action):
