@@ -126,6 +126,29 @@ class LogEntry:
                 raw_text=text,
             )
 
+        if text.startswith("Monitoring Summary:"):
+            formatted_lines = ["Monitoring Summary:"]
+            for line in text.splitlines()[1:]:
+                stripped = line.strip()
+                if not stripped:
+                    continue
+
+                if match := re.match(r"^(?P<label>[A-Za-z ]+):\s*(?P<count>\d+)$", stripped):
+                    label = match.group("label").strip()
+                    count = match.group("count")
+                    formatted_lines.append(f"{label}: {_bold(count)}")
+                    continue
+
+                formatted_lines.append(stripped)
+
+            return cls(
+                timestamp=current_timestamp,
+                log_type="monitoring",
+                action_label="MONITOR",
+                message="\n".join(formatted_lines),
+                raw_text=text,
+            )
+
         if text.startswith("Sorting Summary:"):
             formatted_lines = ["Sorting Summary:"]
             for line in text.splitlines()[1:]:

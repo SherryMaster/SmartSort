@@ -41,6 +41,23 @@ class ActivityLogMappingTests(unittest.TestCase):
         self.assertIn("**2** files added in **Images**", entry.message)
         self.assertIn("**1** files failed to get sorted", entry.message)
 
+    def test_monitoring_summary_text_maps_to_multi_line_entry(self):
+        entry = LogEntry.from_text(
+            "Monitoring Summary:\n"
+            "Processed: 5\n"
+            "Moved: 3\n"
+            "Failed: 1\n"
+            "Skipped: 1"
+        )
+
+        self.assertEqual(entry.log_type, "monitoring")
+        self.assertEqual(entry.action_label, "MONITOR")
+        self.assertIn("Monitoring Summary:", entry.message)
+        self.assertIn("Processed: **5**", entry.message)
+        self.assertIn("Moved: **3**", entry.message)
+        self.assertIn("Failed: **1**", entry.message)
+        self.assertIn("Skipped: **1**", entry.message)
+
     def test_sort_summary_omits_failed_line_when_absent(self):
         entry = LogEntry.from_text(
             "Sorting Summary:\n"

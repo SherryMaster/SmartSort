@@ -8,6 +8,7 @@ import time
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -65,6 +66,74 @@ class SlowSortingService:
 
     def sort_file(self, file_path: str, base_directory: str | None = None):
         return False, False, None
+
+
+class RealtimeSortingService:
+    def __init__(self) -> None:
+        self.on_progress = None
+        self.call_started = threading.Event()
+        self.second_call_started = threading.Event()
+        self.release = threading.Event()
+        self.completed = threading.Event()
+        self.calls: list[str] = []
+        self.rule_engine = type("RuleEngine", (), {"get_all_categories": lambda self: ["Documents"]})()
+
+    def sort_directory(self, directory: str):
+        return (0, 0, 0)
+
+    def sort_file(self, file_path: str, base_directory: str | None = None):
+        name = Path(file_path).name
+        self.calls.append(name)
+
+        if len(self.calls) == 1:
+            self.call_started.set()
+        elif len(self.calls) == 2:
+            self.second_call_started.set()
+
+        self.release.wait(timeout=2)
+
+        if self.on_progress:
+            self.on_progress(f"Moved {name} -> Documents")
+
+        if len(self.calls) >= 2:
+            self.completed.set()
+
+        return True, False, "Documents"
+
+
+class FakeDirectoryWatcher:
+    instances: list["FakeDirectoryWatcher"] = []
+
+    def __init__(
+        self,
+        watch_directory: str,
+        on_file_created,
+        on_file_deleted=None,
+        recursive: bool = False,
+        debounce_time: float = 2.0,
+    ) -> None:
+        self.watch_directory = watch_directory
+        self.on_file_created = on_file_created
+        self.on_file_deleted = on_file_deleted
+        self.recursive = recursive
+        self.debounce_time = debounce_time
+        self.started = False
+        self.stopped = False
+        FakeDirectoryWatcher.instances.append(self)
+
+    def start_watching(self) -> bool:
+        self.started = True
+        return True
+
+    def stop_watching(self) -> bool:
+        self.stopped = True
+        return True
+
+    def is_active(self) -> bool:
+        return self.started and not self.stopped
+
+    def emit_created(self, file_path: str) -> None:
+        self.on_file_created(file_path)
 
 
 class FakeView:
@@ -129,6 +198,48 @@ class ApplicationControllerAsyncSortTests(unittest.TestCase):
             worker.join(timeout=1)
 
             self.assertTrue(any(entry.filename == "file.txt" and entry.log_type == "success" for entry in view.logged_entries))
+
+    def test_monitoring_processes_existing_and_incoming_files_realtime(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "seed.txt").write_text("seed", encoding="utf-8")
+
+            FakeDirectoryWatcher.instances = []
+            view = FakeView()
+            sorting_service = RealtimeSortingService()
+            controller = ApplicationController(
+                view=view,
+                config_manager=FakeConfigManager({"monitoring.target_directory": str(root)}),
+                sorting_service=sorting_service,
+                undo_manager=FakeUndoManager(),
+            )
+
+            with patch("core.application_controller.DirectoryWatcher", FakeDirectoryWatcher):
+                controller.on_start_monitoring()
+
+                self.assertTrue(sorting_service.call_started.wait(timeout=1))
+                self.assertEqual(view.logged_entries[0].message, "Monitoring started.")
+                self.assertFalse(any("Detected" in entry.message for entry in view.logged_entries))
+
+                watcher = FakeDirectoryWatcher.instances[-1]
+                (root / "incoming.txt").write_text("incoming", encoding="utf-8")
+                watcher.emit_created(str(root / "incoming.txt"))
+                watcher.emit_created(str(root / "incoming.txt"))
+
+                sorting_service.release.set()
+
+                self.assertTrue(sorting_service.second_call_started.wait(timeout=1))
+                self.assertTrue(sorting_service.completed.wait(timeout=1))
+                self.assertEqual(sorting_service.calls.count("incoming.txt"), 1)
+
+                controller.on_stop_monitoring()
+
+            self.assertTrue(any(entry.message == "Moved **seed.txt** -> **Documents**" for entry in view.logged_entries))
+            self.assertTrue(any(entry.message == "Moved **incoming.txt** -> **Documents**" for entry in view.logged_entries))
+            self.assertEqual(
+                view.logged_entries[-1].message,
+                "Monitoring Summary:\nProcessed: **2**\nMoved: **2**\nFailed: **0**\nSkipped: **0**",
+            )
 
 
 if __name__ == "__main__":

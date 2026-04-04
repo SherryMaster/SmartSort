@@ -5,13 +5,13 @@ Application orchestrator that coordinates monitoring, sorting, and undo operatio
 from __future__ import annotations
 
 import logging
+import queue
 import threading
 from pathlib import Path
 from typing import Optional
 
 from core.interfaces import SmartSortView
 from core.log_events import LogEntry
-from core.scheduler import TaskScheduler
 from core.sorting_service import SortingService
 from core.undo_manager import UndoManager
 from core.watcher import DirectoryWatcher
@@ -42,11 +42,17 @@ class ApplicationController:
         self._sort_thread: Optional[threading.Thread] = None
 
         self.watcher: Optional[DirectoryWatcher] = None
-        self.scheduler = TaskScheduler(
-            interval_seconds=int(self.config.get("monitoring.monitor_interval_seconds", 5))
-        )
+        self._monitor_queue: queue.Queue[str] = queue.Queue()
+        self._monitor_pending: set[str] = set()
+        self._monitor_pending_lock = threading.Lock()
+        self._monitor_stop_event = threading.Event()
+        self._monitor_worker: Optional[threading.Thread] = None
+        self._monitoring_session_stats = self._create_monitoring_stats()
 
         self.sorting.on_progress = self._on_sort_progress
+
+    def _create_monitoring_stats(self) -> dict[str, int]:
+        return {"moved": 0, "failed": 0, "skipped": 0}
 
     def initialize(self) -> None:
         """Initialize view bindings and startup state."""
@@ -111,40 +117,43 @@ class ApplicationController:
         debounce = float(self.config.get("monitoring.debounce_timeout_seconds", 2))
         recursive = bool(self.config.get("monitoring.recursive", False))
 
-        self._stop_scheduler_if_running()
-        self._stop_watcher_if_running()
+        self._stop_monitoring_session(wait_for_queue=True)
+        self._reset_monitoring_session()
 
-        self.watcher = DirectoryWatcher(
-            watch_directory=folder,
-            on_file_created=self._on_file_event,
-            on_file_deleted=self._on_file_deleted,
-            recursive=recursive,
-            debounce_time=debounce,
-        )
-
-        if not self.watcher.start_watching():
-            self._log("Failed to start monitoring.")
-            self.view.set_monitoring_status(False)
-            return
-
-        self.scheduler.update_interval(int(self.config.get("monitoring.monitor_interval_seconds", 5)))
-        self.scheduler.start(self._run_sort_pass, "Periodic sorting")
+        self._log("Monitoring started.")
 
         self.config.set("monitoring.enabled", True)
         self.config.save_config()
 
         self.view.set_monitoring_status(True)
-        self._log("Monitoring started.")
+        self._start_monitoring_worker()
+
+        self.watcher = DirectoryWatcher(
+            watch_directory=folder,
+            on_file_created=self._enqueue_monitoring_file,
+            on_file_deleted=None,
+            recursive=recursive,
+            debounce_time=debounce,
+        )
+
+        if not self.watcher.start_watching():
+            self._stop_monitoring_worker(wait_for_queue=True)
+            self.config.set("monitoring.enabled", False)
+            self.config.save_config()
+            self._log("Failed to start monitoring.")
+            self.view.set_monitoring_status(False)
+            return
+
+        self._enqueue_existing_files(folder)
 
     def on_stop_monitoring(self) -> None:
-        self._stop_scheduler_if_running()
-        self._stop_watcher_if_running()
+        self._stop_monitoring_session(wait_for_queue=True)
 
         self.config.set("monitoring.enabled", False)
         self.config.save_config()
 
         self.view.set_monitoring_status(False)
-        self._log("Monitoring stopped.")
+        self._log(self._format_monitoring_summary())
 
     @handle_errors(default_return=None)
     def on_run_now(self) -> None:
@@ -187,9 +196,6 @@ class ApplicationController:
         if not self.config.save_config():
             self._log("Failed to save settings.")
             return
-
-        interval = int(self.config.get("monitoring.monitor_interval_seconds", 5))
-        self.scheduler.update_interval(interval)
         self._log("Settings saved.")
 
     def on_history_entry_clicked(self, entry: LogEntry) -> None:
@@ -224,8 +230,7 @@ class ApplicationController:
 
     def shutdown(self) -> None:
         """Gracefully stop background services before app exit."""
-        self._stop_scheduler_if_running()
-        self._stop_watcher_if_running()
+        self._stop_monitoring_session(wait_for_queue=True)
 
     def _run_sort_pass(self) -> None:
         folder = self.config.get("monitoring.target_directory", "")
@@ -258,7 +263,10 @@ class ApplicationController:
             with self._sort_lock:
                 self._sort_thread = None
 
-    def _on_file_event(self, file_path: str) -> None:
+    def _enqueue_monitoring_file(self, file_path: str) -> None:
+        if self._monitor_stop_event.is_set():
+            return
+
         folder = self.config.get("monitoring.target_directory", "")
         if not self._is_valid_target(folder):
             return
@@ -266,16 +274,21 @@ class ApplicationController:
         try:
             root = Path(folder)
             candidate = Path(file_path)
-            # Skip category output folders to avoid loops.
-            if candidate.parent.name in self.sorting.rule_engine.get_all_categories():
+            if self._is_inside_category_folder(candidate, root):
                 return
-
-            self.sorting.sort_file(file_path, str(root))
         except Exception as exc:
-            logger.error(f"Failed processing watcher event for {file_path}: {exc}")
+            logger.error(f"Failed queuing watcher event for {file_path}: {exc}")
+            return
+
+        with self._monitor_pending_lock:
+            if file_path in self._monitor_pending:
+                return
+            self._monitor_pending.add(file_path)
+
+        self._monitor_queue.put(file_path)
 
     def _on_file_deleted(self, file_path: str) -> None:
-        self._log(f"File removed: {Path(file_path).name}")
+        logger.debug(f"File removed during monitoring: {Path(file_path).name}")
 
     def _on_sort_progress(self, message: object) -> None:
         self._log(message)
@@ -285,9 +298,118 @@ class ApplicationController:
             self.watcher.stop_watching()
         self.watcher = None
 
-    def _stop_scheduler_if_running(self) -> None:
-        if self.scheduler.is_running:
-            self.scheduler.stop()
+    def _start_monitoring_worker(self) -> None:
+        self._monitor_stop_event.clear()
+        self._monitor_worker = threading.Thread(
+            target=self._run_monitoring_worker,
+            name="SmartSortMonitorWorker",
+            daemon=True,
+        )
+        self._monitor_worker.start()
+
+    def _stop_monitoring_worker(self, wait_for_queue: bool = True) -> None:
+        self._monitor_stop_event.set()
+
+        worker = self._monitor_worker
+        if wait_for_queue and worker is not None and worker.is_alive() and worker is not threading.current_thread():
+            worker.join(timeout=5)
+
+        if worker is not None and not worker.is_alive():
+            self._monitor_worker = None
+
+    def _stop_monitoring_session(self, wait_for_queue: bool = True) -> None:
+        self._stop_watcher_if_running()
+        self._stop_monitoring_worker(wait_for_queue=wait_for_queue)
+
+    def _reset_monitoring_session(self) -> None:
+        self._monitor_queue = queue.Queue()
+        with self._monitor_pending_lock:
+            self._monitor_pending.clear()
+        self._monitoring_session_stats = self._create_monitoring_stats()
+
+    def _run_monitoring_worker(self) -> None:
+        while True:
+            if self._monitor_stop_event.is_set() and self._monitor_queue.empty():
+                break
+
+            try:
+                file_path = self._monitor_queue.get(timeout=0.2)
+            except queue.Empty:
+                continue
+
+            try:
+                self._process_monitoring_file(file_path)
+            finally:
+                with self._monitor_pending_lock:
+                    self._monitor_pending.discard(file_path)
+                self._monitor_queue.task_done()
+
+        if threading.current_thread() is self._monitor_worker:
+            self._monitor_worker = None
+
+    def _process_monitoring_file(self, file_path: str) -> None:
+        folder = self.config.get("monitoring.target_directory", "")
+        if not self._is_valid_target(folder):
+            self._monitoring_session_stats["skipped"] += 1
+            return
+
+        try:
+            root = Path(folder)
+            candidate = Path(file_path)
+            if self._is_inside_category_folder(candidate, root):
+                self._monitoring_session_stats["skipped"] += 1
+                return
+
+            sorted_ok, failed_ok, _ = self.sorting.sort_file(file_path, str(root))
+            if sorted_ok:
+                self._monitoring_session_stats["moved"] += 1
+            elif failed_ok:
+                self._monitoring_session_stats["failed"] += 1
+            else:
+                self._monitoring_session_stats["skipped"] += 1
+        except Exception as exc:
+            logger.error(f"Failed processing monitoring file {file_path}: {exc}")
+            self._monitoring_session_stats["failed"] += 1
+
+    def _enqueue_existing_files(self, folder: str) -> None:
+        root = Path(folder)
+        try:
+            files = sorted(
+                (
+                    entry
+                    for entry in root.iterdir()
+                    if entry.is_file() and not self._is_inside_category_folder(entry, root)
+                ),
+                key=lambda path: path.name.lower(),
+            )
+        except Exception as exc:
+            logger.error(f"Failed to scan monitoring folder {folder}: {exc}")
+            return
+
+        for file_path in files:
+            self._enqueue_monitoring_file(str(file_path))
+
+    def _is_inside_category_folder(self, path: Path, root: Path) -> bool:
+        categories = set(self.sorting.rule_engine.get_all_categories())
+        try:
+            relative_parts = path.relative_to(root).parts
+        except ValueError:
+            relative_parts = path.parts
+
+        return any(part in categories for part in relative_parts[:-1]) or path.parent.name in categories
+
+    def _format_monitoring_summary(self) -> str:
+        moved = self._monitoring_session_stats["moved"]
+        failed = self._monitoring_session_stats["failed"]
+        skipped = self._monitoring_session_stats["skipped"]
+        processed = moved + failed + skipped
+        return (
+            "Monitoring Summary:\n"
+            f"Processed: {processed}\n"
+            f"Moved: {moved}\n"
+            f"Failed: {failed}\n"
+            f"Skipped: {skipped}"
+        )
 
     def _is_valid_target(self, folder: str) -> bool:
         valid, _ = Validators.validate_directory_path(folder)

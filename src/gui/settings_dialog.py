@@ -49,10 +49,6 @@ class SettingsDialog:
         
         app_config = self.config.get("application", {})
         self.auto_start_var = ctk.BooleanVar(value=app_config.get("auto_start", False))
-        
-        monitor_config = self.config.get("monitoring", {})
-        interval_value = str(monitor_config.get("monitor_interval_seconds", 5))
-        self.interval_var = ctk.StringVar(value=interval_value)
 
         self.filename_var = ctk.StringVar(value="")
         self.extension_var = ctk.StringVar(value="")
@@ -66,7 +62,6 @@ class SettingsDialog:
         
         
         self._build_ui()
-        self.dialog.after(10, self.monitor_interval_entry.focus_set)
     
     def _build_ui(self):
         """Build the user interface for the settings dialog."""
@@ -143,7 +138,6 @@ class SettingsDialog:
         form_frame.grid_columnconfigure(0, weight=1)
         form_frame.grid_rowconfigure(0, weight=0)
         form_frame.grid_rowconfigure(1, weight=0)
-        form_frame.grid_rowconfigure(2, weight=0)
 
         auto_start_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
         auto_start_frame.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
@@ -178,46 +172,6 @@ class SettingsDialog:
             hover_color=self.COLORS["primary_hover"],
         )
         auto_start_checkbox.grid(row=0, column=1, sticky="e", padx=(0, 8), pady=4)
-
-        # Styled exactly like the first option: info block on left, control on right.
-        monitor_interval_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
-        monitor_interval_frame.grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 4))
-        monitor_interval_frame.grid_columnconfigure(0, weight=1)
-        monitor_interval_frame.grid_columnconfigure(1, weight=0)
-        
-        monitor_interval_info_frame = ctk.CTkFrame(monitor_interval_frame, fg_color="transparent")
-        monitor_interval_info_frame.grid(row=0, column=0, sticky="w", padx=8, pady=(4, 2))
-        monitor_interval_info_frame.grid_columnconfigure(0, weight=1)
-
-        ctk.CTkLabel(
-            monitor_interval_info_frame,
-            text="Monitoring interval (seconds)",
-            font=("Segoe UI", 12, "bold"),
-            text_color=self.COLORS["text"],
-        ).grid(row=0, column=0, sticky="w", pady=(0, 1))
-
-        ctk.CTkLabel(
-            monitor_interval_info_frame,
-            text="Set how often SmartSort checks files. Allowed range: 1 to 3600.",
-            font=("Segoe UI", 10),
-            text_color=self.COLORS["muted"],
-            anchor="w",
-            justify="left",
-        ).grid(row=1, column=0, sticky="w")
-
-        self.monitor_interval_entry = ctk.CTkEntry(
-            monitor_interval_frame,
-            textvariable=self.interval_var,
-            placeholder_text="e.g. 5",
-            width=120,
-            height=30,
-            corner_radius=6,
-            border_color="#CBD5E1",
-            fg_color="#F8FAFC",
-            text_color=self.COLORS["text"],
-            font=("Segoe UI", 11),
-        )
-        self.monitor_interval_entry.grid(row=0, column=1, sticky="e", padx=(0, 8), pady=4)
 
     def _build_sorting_rules_tab(self) -> None:
         """Build custom sorting rules management UI - ultra compact version."""
@@ -618,21 +572,6 @@ class SettingsDialog:
                 self.config["monitoring"] = {}
             
             auto_start_value = self.auto_start_var.get()
-            interval_value_text = self.interval_var.get().strip()
-            
-            try:
-                interval_value = int(interval_value_text)
-            except ValueError:
-                messagebox.showerror("Invalid Input", "Monitoring interval must be a whole number.", parent=self.dialog)
-                return
-
-            if interval_value <= 0:
-                messagebox.showerror("Invalid Input", "Monitoring interval must be greater than 0.", parent=self.dialog)
-                return
-
-            if interval_value > 3600:
-                messagebox.showerror("Invalid Input", "Monitoring interval must be 3600 seconds or less.", parent=self.dialog)
-                return
 
             valid_rules, rule_error, normalized_rules = Validators.validate_custom_rules(self.custom_rules)
             if not valid_rules:
@@ -640,7 +579,7 @@ class SettingsDialog:
                 return
 
             self.config["application"]["auto_start"] = auto_start_value
-            self.config["monitoring"]["monitor_interval_seconds"] = interval_value
+            self.config["monitoring"].pop("monitor_interval_seconds", None)
             self.config["custom_rules"] = normalized_rules
 
             if self.on_save:
@@ -666,9 +605,7 @@ if __name__ == "__main__":
         "application": {
             "auto_start": False
         },
-        "monitoring": {
-            "monitor_interval_seconds": 5
-        }
+        "monitoring": {}
     }
     SettingsDialog(root, current_config, save_settings)
     root.mainloop()

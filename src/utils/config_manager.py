@@ -60,8 +60,7 @@ class ConfigManager:
             },
             "monitoring": {
                 "enabled": False,
-                "target_directory": "",
-                "monitor_interval_seconds": 5
+                "target_directory": ""
             },
             "categories": {},
             "custom_rules": []

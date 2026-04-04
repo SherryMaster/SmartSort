@@ -1,126 +1,80 @@
 {
-  "version": "1.0.0",
-  "application": {
-    "name": "SmartSort",
-    "auto_start": false,
-    "minimize_to_tray": false,
-    "run_on_startup": false
-  },
-  "monitoring": {
-    "enabled": false,
-    "target_directory": "C:/Users/Sherry/Desktop/test export",
-    "recursive": false,
-    "monitor_interval_seconds": 5,
-    "debounce_timeout_seconds": 2
-  },
-  "scheduling": {
-    "enabled": false,
-    "interval_minutes": 30,
-    "run_at_times": [
-      "09:00",
-      "17:00"
-    ]
-  },
-  "categories": {
-    "Images": [
-      "jpg",
-      "jpeg",
-      "png",
-      "gif",
-      "bmp",
-      "svg",
-      "webp",
-      "ico",
-      "tiff"
-    ],
-    "Documents": [
-      "pdf",
-      "docx",
-      "xlsx",
-      "pptx",
-      "txt",
-      "doc",
-      "xls",
-      "ppt",
-      "odt"
-    ],
-    "Videos": [
-      "mp4",
-      "avi",
-      "mkv",
-      "mov",
-      "flv",
-      "wmv",
-      "webm",
-      "m4v"
-    ],
-    "Audio": [
-      "mp3",
-      "wav",
-      "flac",
-      "aac",
-      "ogg",
-      "wma",
-      "m4a"
-    ],
-    "Archives": [
-      "zip",
-      "rar",
-      "7z",
-      "tar",
-      "gz",
-      "bz2",
-      "iso"
-    ],
-    "Code": [
-      "py",
-      "js",
-      "java",
-      "cpp",
-      "c",
-      "php",
-      "rb",
-      "go",
-      "rs"
-    ],
-    "Executables": [
-      "exe",
-      "msi",
-      "dmg",
-      "app",
-      "deb",
-      "rpm"
-    ]
-  },
-  "custom_rules": [
-    {
-      "filename_contains": "cv",
-      "extension": "cdr",
-      "target_directory": "CV Files"
-    },
-    {
-      "filename_contains": "",
-      "extension": "cdr",
-      "target_directory": "CORAL files"
-    },
-    {
-      "filename_contains": "test",
-      "extension": "",
-      "target_directory": "Testing"
-    }
-  ],
-  "safety": {
-    "create_backup_before_move": false,
-    "confirm_before_move": false,
-    "max_file_size_gb": 0,
-    "skip_hidden_files": true,
-    "skip_system_files": true
-  },
-  "ui": {
-    "theme": "dark",
-    "window_width": 900,
-    "window_height": 600,
-    "show_log_panel": true,
-    "log_level": "INFO"
-  }
+	"version": "1.0.0",
+	"application": {
+		"name": "SmartSort",
+		"auto_start": false,
+		"minimize_to_tray": false,
+		"run_on_startup": false
+	},
+	"monitoring": {
+		"enabled": true,
+		"target_directory": "C:/Users/Sherry/Desktop/test export",
+		"recursive": false,
+		"debounce_timeout_seconds": 2
+	},
+	"scheduling": {
+		"enabled": false,
+		"interval_minutes": 30,
+		"run_at_times": ["09:00", "17:00"]
+	},
+	"categories": {
+		"Images": [
+			"jpg",
+			"jpeg",
+			"png",
+			"gif",
+			"bmp",
+			"svg",
+			"webp",
+			"ico",
+			"tiff"
+		],
+		"Documents": [
+			"pdf",
+			"docx",
+			"xlsx",
+			"pptx",
+			"txt",
+			"doc",
+			"xls",
+			"ppt",
+			"odt"
+		],
+		"Videos": ["mp4", "avi", "mkv", "mov", "flv", "wmv", "webm", "m4v"],
+		"Audio": ["mp3", "wav", "flac", "aac", "ogg", "wma", "m4a"],
+		"Archives": ["zip", "rar", "7z", "tar", "gz", "bz2", "iso"],
+		"Code": ["py", "js", "java", "cpp", "c", "php", "rb", "go", "rs"],
+		"Executables": ["exe", "msi", "dmg", "app", "deb", "rpm"]
+	},
+	"custom_rules": [
+		{
+			"filename_contains": "cv",
+			"extension": "cdr",
+			"target_directory": "CV Files"
+		},
+		{
+			"filename_contains": "",
+			"extension": "cdr",
+			"target_directory": "CORAL files"
+		},
+		{
+			"filename_contains": "test",
+			"extension": "",
+			"target_directory": "Testing"
+		}
+	],
+	"safety": {
+		"create_backup_before_move": false,
+		"confirm_before_move": false,
+		"max_file_size_gb": 0,
+		"skip_hidden_files": true,
+		"skip_system_files": true
+	},
+	"ui": {
+		"theme": "dark",
+		"window_width": 900,
+		"window_height": 600,
+		"show_log_panel": true,
+		"log_level": "INFO"
+	}
 }

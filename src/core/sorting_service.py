@@ -129,8 +129,13 @@ class SortingService:
                 logger.error(f"Blocked unsafe target root '{target_root}': {warning}")
                 return False, True, None
 
-            # Skip files already inside a known category folder.
-            if source.parent.name in self.rule_engine.get_all_categories():
+            category_names = set(self.rule_engine.get_all_categories())
+            try:
+                relative_parts = source.relative_to(target_root).parts
+            except ValueError:
+                relative_parts = source.parts
+
+            if any(part in category_names for part in relative_parts[:-1]) or source.parent.name in category_names:
                 return False, False, None
 
             category = self.rule_engine.categorize_file(source.name)
