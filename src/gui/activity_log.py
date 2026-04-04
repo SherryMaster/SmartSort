@@ -70,8 +70,7 @@ class ActivityLogRow(ctk.CTkFrame):
         self._base_color = style["bg"]
         self._hover_color = ACTIVITY_LOG_HOVER
         self._separator = None
-        self.grid_columnconfigure(3, weight=1)
-        self.grid_columnconfigure(4, weight=0)
+        self.grid_columnconfigure(2, weight=1)
 
         self._icon_manager = IconManager()
         self._icon = self._icon_manager.get(
@@ -88,7 +87,7 @@ class ActivityLogRow(ctk.CTkFrame):
             corner_radius=10,
             fg_color=style["bubble"],
         )
-        bubble.grid(row=0, column=0, rowspan=2, sticky="n", padx=(8, 8), pady=8)
+        bubble.grid(row=0, column=0, sticky="w", padx=(8, 8), pady=8)
         bubble.grid_propagate(False)
 
         ctk.CTkLabel(
@@ -105,10 +104,10 @@ class ActivityLogRow(ctk.CTkFrame):
             text=entry.display_timestamp,
             font=ACTIVITY_LOG_MONO_FONT,
             text_color=ACTIVITY_LOG_TIMESTAMP_COLOR,
-            width=64,
+            width=56,
             anchor="w",
         )
-        self.timestamp_label.grid(row=0, column=1, sticky="nw", pady=(8, 0))
+        self.timestamp_label.grid(row=0, column=1, sticky="w", pady=6)
 
         self.badge = ctk.CTkLabel(
             self,
@@ -117,24 +116,10 @@ class ActivityLogRow(ctk.CTkFrame):
             text_color=style["accent"],
             fg_color=style["badge_bg"],
             corner_radius=999,
-            padx=8,
-            pady=2,
+            padx=6,
+            pady=1,
         )
-        self.badge.grid(row=0, column=2, sticky="nw", padx=(8, 0), pady=(7, 0))
-
-        action_id_text = f"Action ID: {entry.display_action_id}" if self._clickable else "Not undoable"
-        action_id_color = "#1D4ED8" if self._clickable else "#64748B"
-        self.action_id_label = ctk.CTkLabel(
-            self,
-            text=action_id_text,
-            font=ACTIVITY_LOG_BADGE_FONT,
-            text_color=action_id_color,
-            fg_color="#DBEAFE" if self._clickable else "#E2E8F0",
-            corner_radius=999,
-            padx=8,
-            pady=2,
-        )
-        self.action_id_label.grid(row=0, column=4, sticky="ne", padx=(8, 8), pady=(7, 0))
+        self.badge.grid(row=0, column=3, sticky="e", padx=(6, 8), pady=6)
 
         self.message_box = tk.Text(
             self,
@@ -155,7 +140,7 @@ class ActivityLogRow(ctk.CTkFrame):
             takefocus=0,
             exportselection=False,
         )
-        self.message_box.grid(row=0, column=3, rowspan=2, sticky="nsew", padx=(8, 8), pady=(6, 8))
+        self.message_box.grid(row=0, column=2, sticky="nsew", padx=(6, 8), pady=6)
         self.message_box.configure(state="normal")
         rendered_message = self._render_message(entry)
         self.message_box.insert("1.0", rendered_message)
@@ -174,16 +159,15 @@ class ActivityLogRow(ctk.CTkFrame):
         self.message_box.bind("<Double-Button-1>", lambda _event: "break")
         self.message_box.bind("<Triple-Button-1>", lambda _event: "break")
 
-        self._hover_targets = (self, bubble, self.timestamp_label, self.badge, self.action_id_label, self.message_box)
+        self._hover_targets = (self, bubble, self.timestamp_label, self.badge, self.message_box)
         for widget in self._hover_targets:
             widget.bind("<Enter>", self._on_enter)
             widget.bind("<Leave>", self._on_leave)
 
         if self._clickable:
-            for widget in (self, bubble, self.timestamp_label, self.badge, self.action_id_label):
+            for widget in (self, bubble, self.timestamp_label, self.badge):
                 widget.configure(cursor="hand2")
                 widget.bind("<Button-1>", self._handle_click)
-            self.configure(border_width=1, border_color="#93C5FD")
 
     def _handle_click(self, _event: tk.Event | None = None) -> str:
         if self._clickable and self._on_click:
@@ -191,7 +175,7 @@ class ActivityLogRow(ctk.CTkFrame):
         return "break"
 
     def _estimate_height(self, message: str) -> int:
-        line_count = max(1, math.ceil(len(message) / 88))
+        line_count = max(1, math.ceil(len(message) / 94))
         return min(3, line_count)
 
     def _render_message(self, entry: LogEntry) -> str:
@@ -230,7 +214,7 @@ class ActivityLogRow(ctk.CTkFrame):
         if visible:
             if self._separator is None:
                 self._separator = ctk.CTkFrame(self, height=1, fg_color=ACTIVITY_LOG_BORDER, corner_radius=0)
-                self._separator.grid(row=2, column=1, columnspan=3, sticky="ew", padx=(0, 8), pady=(0, 0))
+                self._separator.grid(row=1, column=1, columnspan=3, sticky="ew", padx=(0, 8), pady=(0, 1))
         elif self._separator is not None:
             self._separator.destroy()
             self._separator = None
