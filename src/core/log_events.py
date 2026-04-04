@@ -71,6 +71,10 @@ def _normalize_log_type(value: str) -> str:
     return "info"
 
 
+def _is_undoable_action(action_type: str, status: str) -> bool:
+    return action_type in {"move", "copy", "delete"} and status == "success"
+
+
 @dataclass(slots=True)
 class LogEntry:
     """Structured activity log entry used by the dashboard and history dialog."""
@@ -83,10 +87,20 @@ class LogEntry:
     filename: str = ""
     source_path: str = ""
     destination_path: str = ""
+    action_id: str = ""
+    undoable: bool = False
 
     @property
     def display_timestamp(self) -> str:
         return self.timestamp.strftime("%H:%M:%S")
+
+    @property
+    def display_action_id(self) -> str:
+        if not self.action_id:
+            return ""
+        if len(self.action_id) <= 8:
+            return self.action_id
+        return f"{self.action_id[:8]}..."
 
     @classmethod
     def from_text(cls, value: str, *, timestamp: datetime | None = None) -> "LogEntry":
@@ -279,7 +293,9 @@ class LogEntry:
         source_path = str(record.get("source_path", ""))
         destination_path = str(record.get("destination_path", ""))
         status = _normalize_log_type(str(record.get("status", "success")).strip().lower())
+        action_id = str(record.get("id", "")).strip()
         filename = _display_name(source_path)
+        undoable = _is_undoable_action(action_type, status)
 
         if action_type == "move":
             destination_name = _display_path(destination_path)
@@ -294,6 +310,8 @@ class LogEntry:
                 filename=filename,
                 source_path=source_path,
                 destination_path=destination_path,
+                action_id=action_id,
+                undoable=undoable,
             )
 
         action_label = action_type.upper()
@@ -307,6 +325,8 @@ class LogEntry:
             filename=filename,
             source_path=source_path,
             destination_path=destination_path,
+            action_id=action_id,
+            undoable=undoable,
         )
 
 

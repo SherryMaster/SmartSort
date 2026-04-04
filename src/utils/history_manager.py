@@ -52,6 +52,7 @@ class HistoryManager:
     """Manages the history of file operations for undo functionality."""
     
     MAX_RECORDS = 100
+    UNDOABLE_ACTION_TYPES = {"move", "copy", "delete"}
     
     def __init__(self, history_path: Optional[str] = None) -> None:
         if history_path is None:
@@ -92,6 +93,31 @@ class HistoryManager:
         """Log a file move action to history."""
         action = Action(action_type="move", source_path=source_path, destination_path=destination_path, status=status or "unknown")
         return self.add_action(action)
+
+    def get_action_by_id(self, action_id: str) -> Optional[Action]:
+        """Return a history action by its stable id."""
+        for action in self.history:
+            if action.id == action_id:
+                return action
+        return None
+
+    def is_action_undoable(self, action: Action) -> bool:
+        """Return True when an action can be reversed safely."""
+        return action.action_type in self.UNDOABLE_ACTION_TYPES and action.status == "success"
+
+    def remove_action_by_id(self, action_id: str) -> bool:
+        """Remove a single action from history using its id."""
+        for index, action in enumerate(self.history):
+            if action.id != action_id:
+                continue
+
+            del self.history[index]
+            if self._save_history():
+                return True
+
+            self.history.insert(index, action)
+            return False
+        return False
     
     def undo_last_action(self) -> Optional[Action]:
         """Undo the last action and return it."""

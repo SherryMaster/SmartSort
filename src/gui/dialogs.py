@@ -49,14 +49,14 @@ class UndoConfirmDialog:
 
         ctk.CTkLabel(
             frame,
-            text="Undo Last Action",
+            text="Confirm Undo",
             font=("Segoe UI", 18, "bold"),
             text_color=COLORS["text"],
         ).pack(anchor="w", padx=16, pady=(14, 4))
 
         msg_label = ctk.CTkLabel(
             frame,
-            text=f"This will revert the following operation:\n\n{action_description}",
+            text=f"This will revert the selected history item:\n\n{action_description}",
             font=("Segoe UI", 12),
             justify="left",
             anchor="w",
@@ -109,61 +109,66 @@ class UndoConfirmDialog:
 class LogViewerDialog:
     """Dialog for viewing detailed logs."""
     
-    def __init__(self, parent, log_entries: Sequence[object]):
+    def __init__(self, parent, log_entries: Sequence[object], on_row_click: Callable[[LogEntry], None] | None = None):
         """Initialize log viewer dialog."""
         icons = IconManager()
-        dialog = ctk.CTkToplevel(parent)
-        dialog.title("Action History")
-        dialog.geometry("760x520")
-        dialog.configure(fg_color=COLORS["bg"])
+        self._parent = parent
+        self._on_row_click = on_row_click
+        self._icons = icons
+        self._dialog = ctk.CTkToplevel(parent)
+        self._dialog.title("Action History")
+        self._dialog.geometry("760x520")
+        self._dialog.configure(fg_color=COLORS["bg"])
         
-        dialog.transient(parent)
-        dialog.lift()
-        dialog.grab_set()
-        dialog.focus_force()
+        self._dialog.transient(parent)
+        self._dialog.lift()
+        self._dialog.grab_set()
+        self._dialog.focus_force()
 
         def _close_dialog():
             try:
-                dialog.grab_release()
+                self._dialog.grab_release()
             except Exception:
                 pass
-            dialog.destroy()
+            self._dialog.destroy()
+            self._dialog = None
 
-        dialog.protocol("WM_DELETE_WINDOW", _close_dialog)
+        self._close_dialog = _close_dialog
+        self._dialog.protocol("WM_DELETE_WINDOW", _close_dialog)
 
-        main = ctk.CTkFrame(
-            dialog,
+        self._main = ctk.CTkFrame(
+            self._dialog,
             fg_color=COLORS["surface"],
             corner_radius=14,
             border_width=1,
             border_color="#D9E0E7",
         )
-        main.pack(fill="both", expand=True, padx=18, pady=18)
+        self._main.pack(fill="both", expand=True, padx=18, pady=18)
 
-        title_label = ctk.CTkLabel(
-            main,
+        self._title_label = ctk.CTkLabel(
+            self._main,
             text="Recent Actions",
             font=("Segoe UI", 18, "bold"),
             text_color=COLORS["text"],
         )
-        title_label.pack(anchor="w", padx=12, pady=(12, 2))
+        self._title_label.pack(anchor="w", padx=12, pady=(12, 2))
 
-        subtitle = ctk.CTkLabel(
-            main,
+        self._subtitle = ctk.CTkLabel(
+            self._main,
             text="Most recent first",
             font=("Segoe UI", 11),
             text_color=COLORS["muted"],
         )
-        subtitle.pack(anchor="w", padx=12, pady=(0, 8))
+        self._subtitle.pack(anchor="w", padx=12, pady=(0, 8))
 
-        activity_log = ActivityLogList(main, height=360)
-        activity_log.pack(fill="both", expand=True, padx=12, pady=(0, 8))
-        activity_log.set_entries(list(reversed(log_entries)))
+        self.activity_log = ActivityLogList(self._main, height=360, on_row_click=on_row_click)
+        self.activity_log.pack(fill="both", expand=True, padx=12, pady=(0, 8))
+        self.activity_log.set_entries(list(reversed(log_entries)))
 
-        close_btn = ctk.CTkButton(
-            main,
+        self.close_btn = ctk.CTkButton(
+            self._main,
             text="Close",
-            image=icons.get("check", size=ICON_SIZE_BUTTON),
+            image=self._icons.get("check", size=ICON_SIZE_BUTTON),
             compound="left",
             command=_close_dialog,
             fg_color=COLORS["primary"],
@@ -172,9 +177,25 @@ class LogViewerDialog:
             corner_radius=10,
             font=("Segoe UI", 12),
         )
-        close_btn.pack(anchor="e", padx=14, pady=(0, 14))
+        self.close_btn.pack(anchor="e", padx=14, pady=(0, 14))
         
-        dialog.after(10, close_btn.focus_set)
+        self._dialog.after(10, self.close_btn.focus_set)
+
+    def refresh(self, log_entries: Sequence[object]) -> None:
+        """Refresh the visible history rows."""
+        if not self.is_open():
+            return
+
+        self.activity_log.set_entries(list(reversed(log_entries)))
+
+    def is_open(self) -> bool:
+        """Return True when the dialog window is still available."""
+        return self._dialog is not None and bool(self._dialog.winfo_exists())
+
+    def close(self) -> None:
+        """Close the dialog if it is still open."""
+        if self.is_open():
+            self._close_dialog()
 
 
 if __name__ == "__main__":

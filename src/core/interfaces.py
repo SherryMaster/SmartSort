@@ -31,13 +31,14 @@ class SmartSortView(Protocol):
     def add_log_entry(self, message: Any) -> None:
         """Append an activity line to the UI log."""
 
-    def enable_undo_button(self, enable: bool = True) -> None:
-        """Enable or disable the undo action."""
-
     def prompt_undo_confirmation(self, action_description: str, on_confirm: Callable[[], None]) -> None:
         """Show undo confirmation dialog with action description and confirm callback."""
 
-    def show_log_viewer(self, log_entries: Sequence[Any]) -> None:
+    def show_log_viewer(
+        self,
+        log_entries: Sequence[Any],
+        on_row_click: Callable[[Any], None] | None = None,
+    ) -> Any:
         """Show log viewer dialog with a list of log entries."""
 
     def dispatch_to_ui(self, callback: Callable[[], None]) -> None:

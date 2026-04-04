@@ -43,7 +43,6 @@ class MainWindow:
         self.on_stop_monitoring: Callable | None = None
         self.on_run_now: Callable | None = None
         self.on_settings: Callable | None = None
-        self.on_undo: Callable | None = None
         self.on_view_logs: Callable | None = None
 
         self.monitoring_active = False
@@ -195,21 +194,6 @@ class MainWindow:
         )
         self.run_now_btn.pack(fill="x", padx=16, pady=(0, 10))
 
-        self.undo_btn = ctk.CTkButton(
-            sidebar,
-            text="Undo Last Action",
-            image=self.icons.get("undo-2", size=ICON_SIZE_BUTTON),
-            compound="left",
-            command=self._on_undo_clicked,
-            state="disabled",
-            height=38,
-            corner_radius=10,
-            fg_color=self.COLORS["warning"],
-            hover_color=self.COLORS["warning_hover"],
-            font=("Segoe UI", 12),
-        )
-        self.undo_btn.pack(fill="x", padx=16, pady=(0, 14))
-
         self.view_logs_btn = ctk.CTkButton(
             sidebar,
             text="View History",
@@ -335,11 +319,6 @@ class MainWindow:
         """Handle the Settings button click."""
         if self.on_settings:
             self.on_settings()
-    
-    def _on_undo_clicked(self) -> None:
-        """Handle the Undo button click."""
-        if self.on_undo:
-            self.on_undo()
 
     def _on_view_logs_clicked(self) -> None:
         """Handle the View History button click."""
@@ -394,7 +373,6 @@ class MainWindow:
         on_stop_monitoring: Callable[[], None],
         on_run_now: Callable[[], None],
         on_settings: Callable[[], None],
-        on_undo: Callable[[], None],
         on_view_logs: Callable[[], None],
     ) -> None:
         """Register controller callbacks for all UI actions."""
@@ -403,21 +381,15 @@ class MainWindow:
         self.on_stop_monitoring = on_stop_monitoring
         self.on_run_now = on_run_now
         self.on_settings = on_settings
-        self.on_undo = on_undo
         self.on_view_logs = on_view_logs
-
-    def enable_undo_button(self, enable: bool = True):
-        """Enable/disable undo button."""
-        state = "normal" if enable else "disabled"
-        self.undo_btn.configure(state=state)
 
     def prompt_undo_confirmation(self, action_description: str, on_confirm: Callable[[], None]) -> None:
         """Show undo confirmation dialog with action description and confirm callback."""
         UndoConfirmDialog(self.window, action_description, on_confirm)
 
-    def show_log_viewer(self, log_entries: Sequence[object]) -> None:
+    def show_log_viewer(self, log_entries: Sequence[object], on_row_click: Callable[[object], None] | None = None):
         """Show log viewer dialog with a list of log entries."""
-        LogViewerDialog(self.window, log_entries)
+        return LogViewerDialog(self.window, log_entries, on_row_click=on_row_click)
 
     def run(self) -> None:
         """Start the main event loop."""

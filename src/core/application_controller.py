@@ -36,6 +36,7 @@ class ApplicationController:
         self.config = config_manager
         self.sorting = sorting_service
         self.undo = undo_manager
+        self.history_dialog = None
 
         self.watcher: Optional[DirectoryWatcher] = None
         self.scheduler = TaskScheduler(
@@ -52,7 +53,6 @@ class ApplicationController:
             on_stop_monitoring=self.on_stop_monitoring,
             on_run_now=self.on_run_now,
             on_settings=self.on_settings,
-            on_undo=self.on_undo,
             on_view_logs=self.on_view_logs,
         )
 
@@ -60,8 +60,6 @@ class ApplicationController:
         if last_folder:
             self.view.set_folder_path(last_folder)
 
-        has_undo_actions = self.undo.get_last_action_description() is not None
-        self._set_undo_enabled(has_undo_actions)
         self._log("SmartSort started")
 
         if self.config.get("application.auto_start", False) and last_folder:
@@ -189,35 +187,35 @@ class ApplicationController:
         self.scheduler.update_interval(interval)
         self._log("Settings saved.")
 
-    def on_undo(self) -> None:
-        """Request undo confirmation from the view."""
-        # Get a preview of what will be undone
-        description = self.undo.get_last_action_description()
-        if description is None:
-            self._log("No actions to undo.")
-            self._set_undo_enabled(False)
+    def on_history_entry_clicked(self, entry: LogEntry) -> None:
+        """Request undo confirmation for a selected history entry."""
+        if not entry.undoable or not entry.action_id:
+            self._log(f"Selected history item is not undoable: {entry.message}")
             return
-        
-        # Ask the view to show confirmation dialog with callback to execute undo
-        self.view.prompt_undo_confirmation(description, self._execute_undo)
 
-    def _execute_undo(self) -> None:
+        description = self.undo.get_action_description(entry.action_id) or entry.message
+        self.view.prompt_undo_confirmation(description, lambda: self._execute_undo(entry.action_id))
+
+    def _execute_undo(self, action_id: str) -> None:
         """Execute the undo operation after user confirms."""
-        success, message = self.undo.undo_last_action()
+        success, message = self.undo.undo_action(action_id)
         if success:
             self._log(message)
-            self._set_undo_enabled(bool(self.undo.history.history))
+            self._refresh_history_dialog()
             return
 
         self._log(message)
-        self._set_undo_enabled(False)
 
     def on_view_logs(self) -> None:
         """Show the log viewer dialog with recent actions."""
         log_entries = self.undo.get_undo_history(limit=50)
         if not log_entries:
             log_entries = [LogEntry.from_text("No actions recorded yet.")]
-        self.view.show_log_viewer(log_entries)
+        if self.history_dialog is not None and getattr(self.history_dialog, "is_open", lambda: False)():
+            self.history_dialog.refresh(log_entries)
+            return
+
+        self.history_dialog = self.view.show_log_viewer(log_entries, self.on_history_entry_clicked)
 
     def shutdown(self) -> None:
         """Gracefully stop background services before app exit."""
@@ -230,7 +228,6 @@ class ApplicationController:
             return
 
         total, moved, failed = self.sorting.sort_directory(folder)
-        self._set_undo_enabled(bool(self.undo.history.history))
         self._log(f"Sort result: scanned={total}, moved={moved}, failed={failed}")
 
     def _on_file_event(self, file_path: str) -> None:
@@ -245,10 +242,8 @@ class ApplicationController:
             if candidate.parent.name in self.sorting.rule_engine.get_all_categories():
                 return
 
-            sorted_ok, failed = self.sorting.sort_file(file_path, str(root))
-            if sorted_ok:
-                self._set_undo_enabled(True)
-            elif failed:
+            _sorted_ok, failed = self.sorting.sort_file(file_path, str(root))
+            if failed:
                 self._log(f"Failed to sort event file: {candidate.name}")
         except Exception as exc:
             logger.error(f"Failed processing watcher event for {file_path}: {exc}")
@@ -280,5 +275,12 @@ class ApplicationController:
         entry = message if isinstance(message, LogEntry) else LogEntry.from_text(str(message))
         self.view.dispatch_to_ui(lambda: self.view.add_log_entry(entry))
 
-    def _set_undo_enabled(self, enabled: bool) -> None:
-        self.view.dispatch_to_ui(lambda: self.view.enable_undo_button(enabled))
+    def _refresh_history_dialog(self) -> None:
+        if self.history_dialog is None:
+            return
+
+        if getattr(self.history_dialog, "is_open", lambda: False)():
+            self.history_dialog.refresh(self.undo.get_undo_history(limit=50))
+            return
+
+        self.history_dialog = None
