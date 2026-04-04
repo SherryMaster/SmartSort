@@ -227,8 +227,7 @@ class ApplicationController:
         if not self._is_valid_target(folder):
             return
 
-        total, moved, failed = self.sorting.sort_directory(folder)
-        self._log(f"Sort result: scanned={total}, moved={moved}, failed={failed}")
+        self.sorting.sort_directory(folder)
 
     def _on_file_event(self, file_path: str) -> None:
         folder = self.config.get("monitoring.target_directory", "")
@@ -242,9 +241,7 @@ class ApplicationController:
             if candidate.parent.name in self.sorting.rule_engine.get_all_categories():
                 return
 
-            _sorted_ok, failed = self.sorting.sort_file(file_path, str(root))
-            if failed:
-                self._log(f"Failed to sort event file: {candidate.name}")
+            self.sorting.sort_file(file_path, str(root))
         except Exception as exc:
             logger.error(f"Failed processing watcher event for {file_path}: {exc}")
 

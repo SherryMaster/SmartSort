@@ -13,9 +13,18 @@ _SUCCESS_RE = re.compile(r"^SUCCESS:\s*(?P<source>.+?)\s*->\s*(?P<destination>.+
 _FAILED_RE = re.compile(
     r"^FAILED:\s*(?P<source>.+?)\s*->\s*(?P<destination>.+?)(?:\.\s*Reason:\s*(?P<reason>.+))?$"
 )
+_SORT_START_RE = re.compile(r"^Detected\s+(?P<count>\d+)\s+files?\s+to\s+sort\.?$", re.IGNORECASE)
+_SORT_PROGRESS_RE = re.compile(
+    r"^(?:(?P<index>\d+)\)\s*)?(?P<action>Moved|Failed)\s+(?P<source>.+?)\s*->\s*(?P<destination>.+?)(?:\.\s*Reason:\s*(?P<reason>.+))?$",
+    re.IGNORECASE,
+)
 _SORT_RESULT_RE = re.compile(
     r"^Sort result:\s*scanned=(?P<scanned>\d+),\s*moved=(?P<moved>\d+),\s*failed=(?P<failed>\d+)$"
 )
+
+
+def _bold(value: str) -> str:
+    return f"**{value}**" if value else value
 
 
 def _coerce_timestamp(value: Any) -> datetime:
@@ -106,6 +115,67 @@ class LogEntry:
     def from_text(cls, value: str, *, timestamp: datetime | None = None) -> "LogEntry":
         text = (value or "").strip()
         current_timestamp = timestamp or datetime.now()
+
+        if match := _SORT_START_RE.match(text):
+            count = match.group("count")
+            return cls(
+                timestamp=current_timestamp,
+                log_type="monitoring",
+                action_label="MONITOR",
+                message=f"Detected {count} files to sort.",
+                raw_text=text,
+            )
+
+        if text.startswith("Sorting Summary:"):
+            formatted_lines = ["Sorting Summary:"]
+            for line in text.splitlines()[1:]:
+                stripped = line.strip()
+                if not stripped:
+                    continue
+
+                if match := re.match(r"^(?P<count>\d+)\s+files?\s+added in\s+(?P<directory>.+)$", stripped, re.IGNORECASE):
+                    count = match.group("count")
+                    directory = match.group("directory").strip()
+                    formatted_lines.append(f"{_bold(count)} files added in {_bold(directory)}")
+                    continue
+
+                if match := re.match(r"^(?P<count>\d+)\s+files?\s+failed to get sorted$", stripped, re.IGNORECASE):
+                    count = match.group("count")
+                    formatted_lines.append(f"{_bold(count)} files failed to get sorted")
+                    continue
+
+                formatted_lines.append(stripped)
+
+            return cls(
+                timestamp=current_timestamp,
+                log_type="monitoring",
+                action_label="MONITOR",
+                message="\n".join(formatted_lines),
+                raw_text=text,
+            )
+
+        if match := _SORT_PROGRESS_RE.match(text):
+            index = match.group("index")
+            action = match.group("action").strip().lower()
+            source = match.group("source").strip()
+            destination = match.group("destination").strip()
+            reason = (match.group("reason") or "").strip()
+            source_name = _display_name(source)
+            destination_name = _display_name(destination)
+            prefix = f"{index}) " if index else ""
+            message = f"{prefix}{action.title()} {_bold(source_name)} -> {_bold(destination_name)}"
+            if reason:
+                message = f"{message}"
+            return cls(
+                timestamp=current_timestamp,
+                log_type="success" if action == "moved" else "error",
+                action_label="SUCCESS" if action == "moved" else "ERROR",
+                message=message,
+                raw_text=text,
+                filename=source_name,
+                source_path=source,
+                destination_path=destination,
+            )
 
         if match := _SUCCESS_RE.match(text):
             source = match.group("source").strip()

@@ -32,7 +32,7 @@ class FakeSortingService:
         return (0, 0, 0)
 
     def sort_file(self, file_path: str, base_directory: str | None = None):
-        return False, False
+        return False, False, None
 
 
 class FakeUndoManager:

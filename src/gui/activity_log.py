@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import tkinter as tk
 from typing import Callable, Sequence
 
@@ -123,7 +124,7 @@ class ActivityLogRow(ctk.CTkFrame):
 
         self.message_box = tk.Text(
             self,
-            height=self._estimate_height(entry.message),
+            height=1,
             wrap="word",
             bd=0,
             highlightthickness=0,
@@ -143,14 +144,20 @@ class ActivityLogRow(ctk.CTkFrame):
         self.message_box.grid(row=0, column=2, sticky="nsew", padx=(6, 8), pady=6)
         self.message_box.configure(state="normal")
         rendered_message = self._render_message(entry)
-        self.message_box.insert("1.0", rendered_message)
+        self._insert_formatted_message(rendered_message)
+        self.message_box.tag_configure(
+            "bold",
+            font=(ACTIVITY_LOG_BASE_FONT[0], ACTIVITY_LOG_BASE_FONT[1], "bold"),
+            foreground="#1E293B",
+        )
         self.message_box.tag_configure(
             "filename",
             font=(ACTIVITY_LOG_BASE_FONT[0], ACTIVITY_LOG_BASE_FONT[1], "bold"),
             foreground="#1E293B",
         )
-        self._highlight_filename(entry)
         self.message_box.configure(state="disabled", cursor="hand2" if self._clickable else "arrow")
+        if "**" not in rendered_message:
+            self._highlight_filename(entry)
         if self._clickable:
             self.message_box.bind("<Button-1>", self._handle_click)
         else:
@@ -164,6 +171,9 @@ class ActivityLogRow(ctk.CTkFrame):
             widget.bind("<Enter>", self._on_enter)
             widget.bind("<Leave>", self._on_leave)
 
+        self.message_box.bind("<Configure>", self._on_message_configure)
+        self.after_idle(self._sync_message_height)
+
         if self._clickable:
             for widget in (self, bubble, self.timestamp_label, self.badge):
                 widget.configure(cursor="hand2")
@@ -174,19 +184,51 @@ class ActivityLogRow(ctk.CTkFrame):
             self._on_click(self.entry)
         return "break"
 
-    def _estimate_height(self, message: str) -> int:
-        line_count = max(1, math.ceil(len(message) / 94))
-        return min(3, line_count)
-
     def _render_message(self, entry: LogEntry) -> str:
-        if entry.log_type == "success" and entry.filename and entry.destination_path:
-            return f"Moved {entry.filename} to {_truncate_middle(entry.destination_path)}."
-        if entry.log_type == "undo" and entry.filename and entry.destination_path:
-            return f"Restored {entry.filename} to {_truncate_middle(entry.destination_path)}."
         return entry.message
+
+    def _insert_formatted_message(self, message: str) -> None:
+        pattern = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
+        position = 0
+
+        for match in pattern.finditer(message):
+            if match.start() > position:
+                self.message_box.insert("end", message[position:match.start()])
+            self.message_box.insert("end", match.group(1), ("bold",))
+            position = match.end()
+
+        if position < len(message):
+            self.message_box.insert("end", message[position:])
+
+    def _sync_message_height(self) -> None:
+        try:
+            self.message_box.update_idletasks()
+            display_lines = self.message_box.count("1.0", "end-1c", "displaylines")
+            height = int(display_lines[0]) if display_lines else 1
+        except Exception:
+            height = self._fallback_height(self.message_box.get("1.0", "end-1c"))
+
+        height = max(1, height)
+        if int(self.message_box.cget("height")) != height:
+            self.message_box.configure(height=height)
+
+    def _on_message_configure(self, _event: tk.Event) -> None:
+        self.after_idle(self._sync_message_height)
+
+    def _fallback_height(self, message: str) -> int:
+        line_count = 0
+        for paragraph in message.splitlines() or [message]:
+            if not paragraph:
+                line_count += 1
+                continue
+            line_count += max(1, math.ceil(len(paragraph) / 94))
+        return max(1, line_count)
 
     def _highlight_filename(self, entry: LogEntry) -> None:
         if not entry.filename:
+            return
+
+        if "**" in entry.message:
             return
 
         start_index = "1.0"

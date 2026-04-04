@@ -12,12 +12,42 @@ from core.log_events import LogEntry, normalize_log_entry
 
 class ActivityLogMappingTests(unittest.TestCase):
     def test_success_text_maps_to_structured_entry(self):
-        entry = LogEntry.from_text("SUCCESS: sherry.cdr -> CORAL files")
+        entry = LogEntry.from_text("1) Moved sherry.cdr -> CORAL files")
 
         self.assertEqual(entry.log_type, "success")
         self.assertEqual(entry.action_label, "SUCCESS")
-        self.assertIn("Moved sherry.cdr to", entry.message)
+        self.assertEqual(entry.message, "1) Moved **sherry.cdr** -> **CORAL files**")
         self.assertEqual(entry.filename, "sherry.cdr")
+
+    def test_sort_start_text_maps_to_monitoring_entry(self):
+        entry = LogEntry.from_text("Detected 14 files to sort.")
+
+        self.assertEqual(entry.log_type, "monitoring")
+        self.assertEqual(entry.action_label, "MONITOR")
+        self.assertEqual(entry.message, "Detected 14 files to sort.")
+
+    def test_sort_summary_text_maps_to_multi_line_entry(self):
+        entry = LogEntry.from_text(
+            "Sorting Summary:\n"
+            "3 files added in Documents\n"
+            "2 files added in Images\n"
+            "1 files failed to get sorted"
+        )
+
+        self.assertEqual(entry.log_type, "monitoring")
+        self.assertEqual(entry.action_label, "MONITOR")
+        self.assertIn("Sorting Summary:", entry.message)
+        self.assertIn("**3** files added in **Documents**", entry.message)
+        self.assertIn("**2** files added in **Images**", entry.message)
+        self.assertIn("**1** files failed to get sorted", entry.message)
+
+    def test_sort_summary_omits_failed_line_when_absent(self):
+        entry = LogEntry.from_text(
+            "Sorting Summary:\n"
+            "4 files added in Documents"
+        )
+
+        self.assertNotIn("failed to get sorted", entry.message.lower())
 
     def test_undo_text_maps_to_undo_entry(self):
         entry = LogEntry.from_text(
