@@ -6,6 +6,7 @@ Initializes and runs the application.
 import sys
 import logging
 from pathlib import Path
+import ctypes
 
 # Add src to sys.path for easier imports
 sys.path.insert(0, str(Path(__file__).parent))
@@ -19,6 +20,11 @@ logger = logging.getLogger(__name__)
 
 def initialize_application():
     """Perform any necessary initialization before running the app."""
+    if sys.platform.startswith("win"):
+        # Give the process a stable Windows identity so taskbar icon/grouping follows SmartSort.
+        app_id = "SmartSort.Desktop.1"
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+
     logger.info(f"Initializing {APP_NAME} v{APP_VERSION}")
     setup_global_exception_handlers()
 

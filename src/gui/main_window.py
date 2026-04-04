@@ -2,9 +2,15 @@
 Main Application Window - CustomTkinter based GUI.
 """
 
+from pathlib import Path
+import sys
+
 import customtkinter as ctk
 import logging
 from typing import Callable, Sequence
+import tkinter as tk
+
+from PIL import Image
 
 from gui.activity_log import ActivityLogList
 from gui.dialogs import UndoConfirmDialog, LogViewerDialog
@@ -28,6 +34,9 @@ class MainWindow:
         self.window.geometry(f"{width}x{height}")
         self.window.minsize(980, 620)
         self.window.configure(fg_color=self.COLORS["bg"])
+        self._logo_image = None
+        self._window_icon_image: tk.PhotoImage | None = None
+        self._load_logo_assets()
 
         self.on_select_folder: Callable | None = None
         self.on_start_monitoring: Callable | None = None
@@ -43,6 +52,29 @@ class MainWindow:
         self.stop_monitor_icon = self.icons.get("square", size=ICON_SIZE_BUTTON)
 
         self._build_ui()
+
+    def _load_logo_assets(self) -> None:
+        """Load the SmartSort logo for the window icon and sidebar brand mark."""
+        logo_path = Path(__file__).resolve().parents[2] / "assets" / "icons" / "SmartSortLogo.png"
+        icon_path = logo_path.with_suffix(".ico")
+        if not logo_path.exists():
+            return
+
+        try:
+            logo_image = Image.open(logo_path).convert("RGBA")
+            self._logo_image = ctk.CTkImage(light_image=logo_image, dark_image=logo_image, size=(72, 72))
+
+            if sys.platform.startswith("win") and icon_path.exists():
+                try:
+                    self.window.iconbitmap(default=str(icon_path))
+                except Exception as exc:
+                    logger.warning("Unable to apply Windows icon bitmap from %s: %s", icon_path, exc)
+
+            if not sys.platform.startswith("win"):
+                self._window_icon_image = tk.PhotoImage(file=str(logo_path))
+                self.window.iconphoto(True, self._window_icon_image)
+        except Exception as exc:
+            logger.warning("Unable to load SmartSort logo from %s: %s", logo_path, exc)
 
     def _build_ui(self):
         """Build the user interface."""
@@ -69,19 +101,32 @@ class MainWindow:
         sidebar.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
         sidebar.pack_propagate(False)
 
+        brand_row = ctk.CTkFrame(sidebar, fg_color="transparent")
+        brand_row.pack(fill="x", anchor="w", padx=16, pady=(16, 8))
+
+        if self._logo_image is not None:
+            ctk.CTkLabel(
+                brand_row,
+                text="",
+                image=self._logo_image,
+            ).pack(side="left", padx=(0, 12))
+
+        brand_text = ctk.CTkFrame(brand_row, fg_color="transparent")
+        brand_text.pack(side="left", fill="x", expand=True)
+
         ctk.CTkLabel(
-            sidebar,
+            brand_text,
             text="SmartSort",
             font=("Segoe UI", 24, "bold"),
             text_color=self.COLORS["text"],
-        ).pack(anchor="w", padx=18, pady=(18, 2))
+        ).pack(anchor="w")
 
         ctk.CTkLabel(
-            sidebar,
+            brand_text,
             text="Organize files with confidence.",
             font=("Segoe UI", 12),
             text_color=self.COLORS["muted"],
-        ).pack(anchor="w", padx=18, pady=(0, 18))
+        ).pack(anchor="w", pady=(2, 0))
 
         folder_card = ctk.CTkFrame(
             sidebar,
