@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "application": {
+    "name": "SmartSort",
+    "auto_start": false,
+    "minimize_to_tray": false,
+    "run_on_startup": false
+  },
+  "monitoring": {
+    "enabled": false,
+    "target_directory": "",
+    "recursive": false,
+    "debounce_timeout_seconds": 2
+  },
+  "scheduling": {
+    "enabled": false,
+    "interval_minutes": 30,
+    "run_at_times": ["09:00", "17:00"]
+  },
+  "categories": {},
+  "custom_rules": []
+}
