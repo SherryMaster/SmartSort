@@ -2,6 +2,9 @@
 Settings Dialog - Configuration UI for SmartSort.
 """
 
+import os
+import subprocess
+import sys
 import customtkinter as ctk
 from copy import deepcopy
 from typing import Dict, Callable, Any, List, Optional
@@ -17,6 +20,11 @@ try:
     from src.utils.config_manager import get_default_config_template
 except ModuleNotFoundError:
     from utils.config_manager import get_default_config_template
+
+try:
+    from src.utils.constants import log_directory
+except ModuleNotFoundError:
+    from utils.constants import log_directory
 
 try:
     from src.gui.theme import COLORS, ICON_SIZE_BUTTON, ICON_SIZE_COMPACT, IconManager
@@ -148,7 +156,8 @@ class SettingsDialog:
         """Build existing general settings controls."""
         self.general_tab.grid_columnconfigure(0, weight=1)
         self.general_tab.grid_rowconfigure(0, weight=0)
-        self.general_tab.grid_rowconfigure(1, weight=1)
+        self.general_tab.grid_rowconfigure(1, weight=0)
+        self.general_tab.grid_rowconfigure(2, weight=1)
 
         form_frame = ctk.CTkFrame(
             self.general_tab,
@@ -193,6 +202,66 @@ class SettingsDialog:
             hover_color=self.COLORS["primary_hover"],
         )
         auto_start_checkbox.grid(row=0, column=1, sticky="e", padx=(0, 8), pady=4)
+
+        logs_frame = ctk.CTkFrame(
+            self.general_tab,
+            fg_color=self.COLORS["surface_alt"],
+            corner_radius=8,
+        )
+        logs_frame.grid(row=1, column=0, sticky="new", padx=8, pady=(0, 8))
+        logs_frame.grid_columnconfigure(0, weight=1)
+
+        ctk.CTkLabel(
+            logs_frame,
+            text="Logs folder",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.COLORS["text"],
+            anchor="w",
+        ).grid(row=0, column=0, sticky="w", padx=12, pady=(10, 2))
+
+        log_path = str(log_directory())
+        ctk.CTkLabel(
+            logs_frame,
+            text=f"SmartSort saves log files in:\n{log_path}",
+            font=("Segoe UI", 10),
+            text_color=self.COLORS["muted"],
+            anchor="w",
+            justify="left",
+            wraplength=560,
+        ).grid(row=1, column=0, sticky="w", padx=12, pady=(0, 8))
+
+        ctk.CTkButton(
+            logs_frame,
+            text="Open Logs Folder",
+            image=self.icons.get("folder-open", size=ICON_SIZE_BUTTON),
+            compound="left",
+            command=self._open_logs_folder,
+            height=36,
+            corner_radius=10,
+            fg_color=self.COLORS["primary"],
+            hover_color=self.COLORS["primary_hover"],
+            font=("Segoe UI", 11, "bold"),
+        ).grid(row=2, column=0, sticky="w", padx=12, pady=(0, 12))
+
+    def _open_logs_folder(self) -> None:
+        """Open the folder where SmartSort writes log files."""
+        try:
+            logs_path = log_directory()
+            logs_path.mkdir(parents=True, exist_ok=True)
+
+            if sys.platform.startswith("win"):
+                os.startfile(logs_path)
+            elif sys.platform == "darwin":
+                subprocess.run(["open", str(logs_path)], check=False)
+            else:
+                subprocess.run(["xdg-open", str(logs_path)], check=False)
+        except Exception as exc:
+            logger.error("Failed to open logs folder: %s", exc)
+            messagebox.showerror(
+                "Open Logs Folder",
+                f"Unable to open the logs folder:\n{exc}",
+                parent=self.dialog,
+            )
 
     def _build_sorting_rules_tab(self) -> None:
         """Build custom sorting rules management UI - ultra compact version."""
