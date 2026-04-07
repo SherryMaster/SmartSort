@@ -11,6 +11,17 @@ from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
+
+def _default_history_path() -> Path:
+    import sys
+
+    if getattr(sys, "frozen", False):
+        from .constants import user_data_dir
+
+        return user_data_dir() / "history.json"
+    return Path(__file__).parent.parent / "history.json"
+
+
 class Action:
     """Represents a file operation action."""
     
@@ -56,7 +67,7 @@ class HistoryManager:
     
     def __init__(self, history_path: Optional[str] = None) -> None:
         if history_path is None:
-            self.history_path = Path(__file__).parent.parent / "history.json"
+            self.history_path = _default_history_path()
         else:
             self.history_path = Path(history_path)
         

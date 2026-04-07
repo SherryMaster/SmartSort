@@ -15,6 +15,7 @@ from PIL import Image
 from gui.activity_log import ActivityLogList
 from gui.dialogs import UndoConfirmDialog, LogViewerDialog
 from gui.theme import COLORS, ICON_SIZE_BUTTON, IconManager
+from utils.constants import bundled_path
 
 logger = logging.getLogger(__name__)
 
@@ -54,9 +55,10 @@ class MainWindow:
 
     def _load_logo_assets(self) -> None:
         """Load the SmartSort logo for the window icon and sidebar brand mark."""
-        logo_path = Path(__file__).resolve().parents[2] / "assets" / "icons" / "SmartSortLogo.png"
+        logo_path = bundled_path("assets", "icons", "SmartSortLogo.png")
         icon_path = logo_path.with_suffix(".ico")
         if not logo_path.exists():
+            logger.warning("Logo asset not found at: %s", logo_path)
             return
 
         try:

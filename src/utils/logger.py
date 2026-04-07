@@ -1,10 +1,10 @@
 import logging
 from datetime import datetime
-from .constants import PROJECT_ROOT
+from .constants import log_directory
 
 def setup_logging(log_level=logging.INFO):
     """Configure root logger with file and console handlers."""
-    log_dir = PROJECT_ROOT / "logs"
+    log_dir = log_directory()
     log_dir.mkdir(exist_ok=True)
     
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")

@@ -1,3 +1,5 @@
+import os
+import sys
 from pathlib import Path
 
 # App Metadata
@@ -9,8 +11,30 @@ APP_DESCRIPTION = "Automated File Organization Utility"
 # Directory Paths
 PROJECT_ROOT = Path(__file__).parent.parent.parent.resolve()
 CONFIG_DIR = PROJECT_ROOT / "config"
-LOG_DIR = PROJECT_ROOT / "logs"
 ASSETS_DIR = PROJECT_ROOT / "assets"
+
+
+def user_data_dir() -> Path:
+    """Writable app data directory (PyInstaller bundle uses %LOCALAPPDATA%\\SmartSort)."""
+    if getattr(sys, "frozen", False):
+        base = os.environ.get("LOCALAPPDATA")
+        if not base:
+            base = str(Path.home() / "AppData" / "Local")
+        return Path(base) / "SmartSort"
+    return PROJECT_ROOT
+
+
+def log_directory() -> Path:
+    """Directory for log files."""
+    return user_data_dir() / "logs"
+
+
+def bundled_path(*parts: str) -> Path:
+    """Return a resource path that works in source and PyInstaller builds."""
+    if getattr(sys, "frozen", False):
+        base_path = Path(getattr(sys, "_MEIPASS", ""))
+        return base_path.joinpath(*parts)
+    return PROJECT_ROOT.joinpath(*parts)
 
 # File Categories
 FILE_CATEGORIES = {

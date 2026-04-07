@@ -18,12 +18,22 @@ except ModuleNotFoundError:
 
 logger = logging.getLogger(__name__)
 
+def _default_config_path() -> Path:
+    import sys
+
+    if getattr(sys, "frozen", False):
+        from .constants import user_data_dir
+
+        return user_data_dir() / "config.json"
+    return Path(__file__).parent.parent / "config.json"
+
+
 class ConfigManager:
     """Manages application configuration lifecycle."""
     def __init__(self, config_path: Optional[str] = None) -> None:
         """Initialize ConfigManager with optional config path."""
         if config_path is None:
-            self.config_path = Path(__file__).parent.parent / "config.json"
+            self.config_path = _default_config_path()
         else:
             self.config_path = Path(config_path)
         

@@ -5,6 +5,7 @@ Initializes and runs the application.
 
 import sys
 import logging
+import shutil
 from pathlib import Path
 import ctypes
 
@@ -17,6 +18,23 @@ from utils.exception_handler import setup_global_exception_handlers
 from gui.app import SmartSortApp
 
 logger = logging.getLogger(__name__)
+
+
+def ensure_frozen_user_data() -> None:
+    """Create user data dir and seed config when running as a PyInstaller bundle."""
+    if not getattr(sys, "frozen", False):
+        return
+    from utils.constants import user_data_dir
+
+    ud = user_data_dir()
+    ud.mkdir(parents=True, exist_ok=True)
+    cfg_dst = ud / "config.json"
+    if cfg_dst.exists():
+        return
+    bundled = Path(getattr(sys, "_MEIPASS", "")) / "default_config.json"
+    if bundled.exists():
+        shutil.copy2(bundled, cfg_dst)
+
 
 def initialize_application():
     """Perform any necessary initialization before running the app."""
@@ -36,6 +54,7 @@ def run_app():
 
 def main():
     """Main function to set up logging, initialize, and run the app."""
+    ensure_frozen_user_data()
     setup_logging()
     initialize_application()
     run_app()
