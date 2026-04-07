@@ -37,9 +37,10 @@ class HistoryManagerTests(unittest.TestCase):
 
     def test_non_success_actions_are_not_undoable(self):
         action = Action("move", "source.txt", "dest.txt", "unknown")
-        manager = HistoryManager(history_path=None)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manager = HistoryManager(history_path=str(Path(temp_dir) / "history.json"))
 
-        self.assertFalse(manager.is_action_undoable(action))
+            self.assertFalse(manager.is_action_undoable(action))
 
 
 if __name__ == "__main__":

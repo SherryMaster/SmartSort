@@ -13,13 +13,9 @@ logger = logging.getLogger(__name__)
 
 
 def _default_history_path() -> Path:
-    import sys
+    from .constants import user_data_dir
 
-    if getattr(sys, "frozen", False):
-        from .constants import user_data_dir
-
-        return user_data_dir() / "history.json"
-    return Path(__file__).parent.parent / "history.json"
+    return user_data_dir() / "history.json"
 
 
 class Action:

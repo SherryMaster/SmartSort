@@ -15,13 +15,22 @@ ASSETS_DIR = PROJECT_ROOT / "assets"
 
 
 def user_data_dir() -> Path:
-    """Writable app data directory (PyInstaller bundle uses %LOCALAPPDATA%\\SmartSort)."""
-    if getattr(sys, "frozen", False):
+    """Per-user writable app data (never the install or project directory).
+
+    Avoids permission errors when the app lives under Program Files or other
+    protected locations. Same path is used for dev and packaged builds.
+    """
+    if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA")
         if not base:
             base = str(Path.home() / "AppData" / "Local")
-        return Path(base) / "SmartSort"
-    return PROJECT_ROOT
+        return Path(base) / APP_NAME
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / APP_NAME
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        return Path(xdg) / APP_NAME
+    return Path.home() / ".local" / "share" / APP_NAME
 
 
 def log_directory() -> Path:

@@ -19,13 +19,9 @@ except ModuleNotFoundError:
 logger = logging.getLogger(__name__)
 
 def _default_config_path() -> Path:
-    import sys
+    from .constants import user_data_dir
 
-    if getattr(sys, "frozen", False):
-        from .constants import user_data_dir
-
-        return user_data_dir() / "config.json"
-    return Path(__file__).parent.parent / "config.json"
+    return user_data_dir() / "config.json"
 
 
 class ConfigManager:
