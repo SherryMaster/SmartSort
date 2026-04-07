@@ -68,7 +68,10 @@ class SortingServiceLoggingTests(unittest.TestCase):
             self.assertEqual(emitted_entries[0].message, "Detected 3 files to sort.")
             self.assertEqual(emitted_entries[1].message, "1) Moved **alpha.txt** -> **Documents**")
             self.assertEqual(emitted_entries[2].message, "2) Moved **beta.png** -> **Images**")
-            self.assertEqual(emitted_entries[3].message, "3) Failed **fail.txt** -> **Documents**")
+            self.assertEqual(
+                emitted_entries[3].message,
+                "3) Failed **fail.txt** -> **Documents**. Reason: simulated failure",
+            )
             self.assertEqual(
                 emitted_entries[4].message,
                 "Sorting Summary:\n**1** files added in **Documents**\n**1** files added in **Images**\n**1** files failed to get sorted",

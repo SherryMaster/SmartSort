@@ -31,7 +31,8 @@ class ActivityLogMappingTests(unittest.TestCase):
             "Sorting Summary:\n"
             "3 files added in Documents\n"
             "2 files added in Images\n"
-            "1 files failed to get sorted"
+            "1 files failed to get sorted\n"
+            "2 files skipped"
         )
 
         self.assertEqual(entry.log_type, "monitoring")
@@ -40,6 +41,14 @@ class ActivityLogMappingTests(unittest.TestCase):
         self.assertIn("**3** files added in **Documents**", entry.message)
         self.assertIn("**2** files added in **Images**", entry.message)
         self.assertIn("**1** files failed to get sorted", entry.message)
+        self.assertIn("**2** files skipped", entry.message)
+
+    def test_skipped_text_maps_to_skipped_entry(self):
+        entry = LogEntry.from_text("3) Skipped draft.tmp -> no matching rule")
+
+        self.assertEqual(entry.log_type, "skipped")
+        self.assertEqual(entry.action_label, "SKIPPED")
+        self.assertEqual(entry.message, "3) Skipped **draft.tmp** -> **no matching rule**")
 
     def test_monitoring_summary_text_maps_to_multi_line_entry(self):
         entry = LogEntry.from_text(

@@ -78,6 +78,12 @@ ACTIVITY_LOG_STYLES = {
         "badge_bg": "#FEE2E2",
         "bubble": "#FEE2E2",
     },
+    "skipped": {
+        "accent": "#F59E0B",
+        "bg": "#FFFBEB",
+        "badge_bg": "#FEF3C7",
+        "bubble": "#FEF3C7",
+    },
     "monitoring": {
         "accent": "#0D9488",
         "bg": ACTIVITY_LOG_BG,
@@ -91,6 +97,7 @@ ACTIVITY_LOG_TYPE_TO_ICON = {
     "success": "check",
     "undo": "rotate-ccw",
     "error": "x",
+    "skipped": "minus",
     "monitoring": "activity",
 }
 

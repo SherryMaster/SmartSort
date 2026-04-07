@@ -351,6 +351,7 @@ class ApplicationController:
         folder = self.config.get("monitoring.target_directory", "")
         if not self._is_valid_target(folder):
             self._monitoring_session_stats["skipped"] += 1
+            self._log(f"Skipped {Path(file_path).name} -> monitoring. Reason: invalid target")
             return
 
         try:
@@ -358,6 +359,10 @@ class ApplicationController:
             candidate = Path(file_path)
             if self._is_inside_category_folder(candidate, root):
                 self._monitoring_session_stats["skipped"] += 1
+                self._log(
+                    f"Skipped {candidate.name} -> {candidate.parent.name or 'categorized folder'}. "
+                    "Reason: already in category folder"
+                )
                 return
 
             sorted_ok, failed_ok, _ = self.sorting.sort_file(file_path, str(root))
@@ -370,6 +375,7 @@ class ApplicationController:
         except Exception as exc:
             logger.error(f"Failed processing monitoring file {file_path}: {exc}")
             self._monitoring_session_stats["failed"] += 1
+            self._log(f"Failed {Path(file_path).name} -> monitoring. Reason: {exc}")
 
     def _enqueue_existing_files(self, folder: str) -> None:
         root = Path(folder)

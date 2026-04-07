@@ -68,6 +68,7 @@ class SortingService:
             total_files = 0
             sorted_files = 0
             failed_files = 0
+            skipped_files = 0
 
             total_files = len(files)
             self._safe_emit_progress(f"Detected {total_files} files to sort.")
@@ -86,8 +87,10 @@ class SortingService:
                         directory_counts[category] = directory_counts.get(category, 0) + 1
                 elif failed_ok:
                     failed_files += 1
+                else:
+                    skipped_files += 1
 
-            self._safe_emit_progress(self._format_sort_summary(directory_counts, failed_files))
+            self._safe_emit_progress(self._format_sort_summary(directory_counts, failed_files, skipped_files))
             return total_files, sorted_files, failed_files
         
         except Exception as e:
@@ -110,11 +113,28 @@ class SortingService:
             source = Path(file_path)
             if not source.exists() or not source.is_file():
                 logger.debug(f"Skipping non-file path: {file_path}")
+                self._safe_emit_progress(
+                    self._format_move_progress(
+                        "Skipped",
+                        source.name or str(source),
+                        "not a file",
+                        progress_index,
+                    )
+                )
                 return False, False, None
 
             file_valid, file_error = Validators.validate_file_path(file_path)
             if not file_valid:
                 logger.error(f"Invalid file path '{file_path}': {file_error}")
+                self._safe_emit_progress(
+                    self._format_move_progress(
+                        "Failed",
+                        source.name or str(source),
+                        "validation",
+                        progress_index,
+                        reason=file_error,
+                    )
+                )
                 return False, True, None
 
             target_root = Path(base_directory) if base_directory else source.parent
@@ -122,11 +142,29 @@ class SortingService:
             target_valid, target_error = Validators.validate_directory_path(str(target_root))
             if not target_valid:
                 logger.error(f"Invalid target root '{target_root}': {target_error}")
+                self._safe_emit_progress(
+                    self._format_move_progress(
+                        "Failed",
+                        source.name,
+                        "target directory",
+                        progress_index,
+                        reason=target_error,
+                    )
+                )
                 return False, True, None
 
             safe, warning = SafetyChecks.check_destination_safety(str(target_root))
             if not safe:
                 logger.error(f"Blocked unsafe target root '{target_root}': {warning}")
+                self._safe_emit_progress(
+                    self._format_move_progress(
+                        "Failed",
+                        source.name,
+                        "target directory",
+                        progress_index,
+                        reason=warning,
+                    )
+                )
                 return False, True, None
 
             category_names = set(self.rule_engine.get_all_categories())
@@ -136,11 +174,28 @@ class SortingService:
                 relative_parts = source.parts
 
             if any(part in category_names for part in relative_parts[:-1]) or source.parent.name in category_names:
+                self._safe_emit_progress(
+                    self._format_move_progress(
+                        "Skipped",
+                        source.name,
+                        source.parent.name or "categorized folder",
+                        progress_index,
+                        reason="already in category folder",
+                    )
+                )
                 return False, False, None
 
             category = self.rule_engine.categorize_file(source.name)
             if category is None:
                 logger.debug(f"No category rule matched: {source.name}")
+                self._safe_emit_progress(
+                    self._format_move_progress(
+                        "Skipped",
+                        source.name,
+                        "no matching rule",
+                        progress_index,
+                    )
+                )
                 return False, False, None
 
             category_dir = target_root / category
@@ -158,10 +213,27 @@ class SortingService:
                 return True, False, category
 
             logger.error(f"Failed to move file: {source.name} -> {category}. Reason: {move_msg}")
-            self._safe_emit_progress(self._format_move_progress("Failed", source.name, category, progress_index))
+            self._safe_emit_progress(
+                self._format_move_progress(
+                    "Failed",
+                    source.name,
+                    category,
+                    progress_index,
+                    reason=move_msg,
+                )
+            )
             return False, True, category
         except Exception as e:
             logger.error(f"Error sorting file '{file_path}': {e}")
+            self._safe_emit_progress(
+                self._format_move_progress(
+                    "Failed",
+                    Path(file_path).name or file_path,
+                    "processing",
+                    progress_index,
+                    reason=str(e),
+                )
+            )
             return False, True, None
     
     def _safe_log_move_history(self, source_path: str, destination_path: str) -> None:
@@ -187,16 +259,23 @@ class SortingService:
         filename: str,
         category: str,
         progress_index: Optional[int],
+        reason: Optional[str] = None,
     ) -> str:
         prefix = f"{progress_index}) " if progress_index is not None else ""
-        return f"{prefix}{action} {filename} -> {category}"
+        message = f"{prefix}{action} {filename} -> {category}"
+        if reason:
+            message = f"{message}. Reason: {reason}"
+        return message
 
-    def _format_sort_summary(self, directory_counts: dict[str, int], failed_files: int) -> str:
+    def _format_sort_summary(self, directory_counts: dict[str, int], failed_files: int, skipped_files: int) -> str:
         lines = ["Sorting Summary:"]
         for directory, count in directory_counts.items():
             lines.append(f"{count} files added in {directory}")
 
         if failed_files:
             lines.append(f"{failed_files} files failed to get sorted")
+
+        if skipped_files:
+            lines.append(f"{skipped_files} files skipped")
 
         return "\n".join(lines)

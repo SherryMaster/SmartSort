@@ -15,7 +15,7 @@ _FAILED_RE = re.compile(
 )
 _SORT_START_RE = re.compile(r"^Detected\s+(?P<count>\d+)\s+files?\s+to\s+sort\.?$", re.IGNORECASE)
 _SORT_PROGRESS_RE = re.compile(
-    r"^(?:(?P<index>\d+)\)\s*)?(?P<action>Moved|Failed)\s+(?P<source>.+?)\s*->\s*(?P<destination>.+?)(?:\.\s*Reason:\s*(?P<reason>.+))?$",
+    r"^(?:(?P<index>\d+)\)\s*)?(?P<action>Moved|Failed|Skipped)\s+(?P<source>.+?)\s*->\s*(?P<destination>.+?)(?:\.\s*Reason:\s*(?P<reason>.+))?$",
     re.IGNORECASE,
 )
 _SORT_RESULT_RE = re.compile(
@@ -113,7 +113,7 @@ def format_undo_result_message(success: bool, action_description: str) -> str:
 
 
 def _normalize_log_type(value: str) -> str:
-    if value in {"success", "undo", "info", "error", "monitoring"}:
+    if value in {"success", "undo", "info", "error", "monitoring", "skipped"}:
         return value
     return "info"
 
@@ -205,6 +205,11 @@ class LogEntry:
                     formatted_lines.append(f"{_bold(count)} files failed to get sorted")
                     continue
 
+                if match := re.match(r"^(?P<count>\d+)\s+files?\s+skipped$", stripped, re.IGNORECASE):
+                    count = match.group("count")
+                    formatted_lines.append(f"{_bold(count)} files skipped")
+                    continue
+
                 formatted_lines.append(stripped)
 
             return cls(
@@ -223,12 +228,14 @@ class LogEntry:
             reason = (match.group("reason") or "").strip()
             prefix = f"{index}) " if index else ""
             message = f"{prefix}{_format_transition(action.title(), source, destination, emphasized=True)}"
-            if reason and action == "failed":
+            if reason and action in {"failed", "skipped"}:
                 message = f"{message}. Reason: {reason}"
+            log_type = "success" if action == "moved" else ("skipped" if action == "skipped" else "error")
+            action_label = "SUCCESS" if action == "moved" else ("SKIPPED" if action == "skipped" else "ERROR")
             return cls(
                 timestamp=current_timestamp,
-                log_type="success" if action == "moved" else "error",
-                action_label="SUCCESS" if action == "moved" else "ERROR",
+                log_type=log_type,
+                action_label=action_label,
                 message=message,
                 raw_text=text,
                 filename=_display_name(source),
