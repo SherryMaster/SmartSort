@@ -3,6 +3,7 @@ Settings Dialog - Configuration UI for SmartSort.
 """
 
 import customtkinter as ctk
+from copy import deepcopy
 from typing import Dict, Callable, Any, List, Optional
 from tkinter import messagebox
 import logging
@@ -11,6 +12,11 @@ try:
     from src.utils.validators import Validators
 except ModuleNotFoundError:
     from utils.validators import Validators
+
+try:
+    from src.utils.config_manager import get_default_config_template
+except ModuleNotFoundError:
+    from utils.config_manager import get_default_config_template
 
 try:
     from src.gui.theme import COLORS, ICON_SIZE_BUTTON, ICON_SIZE_COMPACT, IconManager
@@ -28,7 +34,7 @@ class SettingsDialog:
         """Initialize the settings dialog with parent window, config, and save callback."""
         
         self.parent = parent
-        self.config = current_config.copy()
+        self.config = deepcopy(current_config)
         self.on_save = on_save
         self.edit_rule_index: Optional[int] = None
         self.custom_rules: List[Dict[str, str]] = []
@@ -92,8 +98,23 @@ class SettingsDialog:
 
         button_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
         button_frame.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 16))
-        button_frame.grid_columnconfigure(0, weight=1)
+        button_frame.grid_columnconfigure(0, weight=0)
         button_frame.grid_columnconfigure(1, weight=1)
+        button_frame.grid_columnconfigure(2, weight=1)
+
+        reset_btn = ctk.CTkButton(
+            button_frame,
+            text="Reset To Defaults",
+            image=self.icons.get("refresh-cw", size=ICON_SIZE_BUTTON),
+            compound="left",
+            command=self._reset_to_defaults,
+            height=38,
+            corner_radius=10,
+            fg_color="#B45309",
+            hover_color="#92400E",
+            font=("Segoe UI", 11, "bold"),
+        )
+        reset_btn.grid(row=0, column=0, sticky="ew", padx=(0, 8))
 
         save_btn = ctk.CTkButton(
             button_frame,
@@ -107,7 +128,7 @@ class SettingsDialog:
             hover_color=self.COLORS["primary_hover"],
             font=("Segoe UI", 12, "bold"),
         )
-        save_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        save_btn.grid(row=0, column=1, sticky="ew", padx=(0, 6))
 
         cancel_btn = ctk.CTkButton(
             button_frame,
@@ -121,7 +142,7 @@ class SettingsDialog:
             hover_color=self.COLORS["danger_hover"],
             font=("Segoe UI", 12),
         )
-        cancel_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+        cancel_btn.grid(row=0, column=2, sticky="ew", padx=(6, 0))
 
     def _build_general_tab(self) -> None:
         """Build existing general settings controls."""
@@ -589,6 +610,29 @@ class SettingsDialog:
         except Exception as e:
             messagebox.showerror("Error", f"An error occurred while saving settings: {str(e)}", parent=self.dialog)
             logger.error("Error occurred while saving settings: %s", str(e))
+
+    def _reset_to_defaults(self) -> None:
+        """Reset full configuration to default values and save immediately."""
+        confirmed = messagebox.askyesno(
+            "Reset Settings",
+            "Reset all settings to defaults now? This will clear custom rules and restore default categories.",
+            parent=self.dialog,
+        )
+        if not confirmed:
+            return
+
+        default_config = get_default_config_template()
+        self.config = deepcopy(default_config)
+        self.custom_rules = []
+        self.auto_start_var.set(bool(self.config.get("application", {}).get("auto_start", False)))
+        self._clear_rule_editor()
+        self._refresh_rules_list()
+
+        if self.on_save:
+            self.on_save(self.config)
+
+        messagebox.showinfo("Reset Complete", "Settings were reset to defaults.", parent=self.dialog)
+        self.dialog.destroy()
         
     def _cancel(self):
         """Handle canceling the settings dialog."""

@@ -461,6 +461,22 @@ def normalize_log_entry(entry: Any) -> LogEntry:
     if isinstance(entry, LogEntry):
         return entry
 
+    # Accept LogEntry-like objects coming from a different import path
+    # (for example src.core.log_events.LogEntry vs core.log_events.LogEntry).
+    if all(hasattr(entry, attr) for attr in ("timestamp", "log_type", "action_label", "message")):
+        return LogEntry(
+            timestamp=_coerce_timestamp(getattr(entry, "timestamp", None)),
+            log_type=_normalize_log_type(str(getattr(entry, "log_type", "info"))),
+            action_label=str(getattr(entry, "action_label", "INFO") or "INFO"),
+            message=str(getattr(entry, "message", "") or ""),
+            raw_text=str(getattr(entry, "raw_text", "") or ""),
+            filename=str(getattr(entry, "filename", "") or ""),
+            source_path=str(getattr(entry, "source_path", "") or ""),
+            destination_path=str(getattr(entry, "destination_path", "") or ""),
+            action_id=str(getattr(entry, "action_id", "") or ""),
+            undoable=bool(getattr(entry, "undoable", False)),
+        )
+
     if isinstance(entry, Mapping):
         if "message" in entry:
             return LogEntry.from_text(str(entry.get("message", "")))

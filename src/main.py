@@ -21,11 +21,11 @@ logger = logging.getLogger(__name__)
 
 
 def _migrate_legacy_user_data(ud: Path) -> None:
-    """Copy config/history from legacy src/ layout once if user data files are missing."""
+    """Copy legacy history from src/ layout once if user data file is missing."""
     from utils.constants import PROJECT_ROOT
 
     legacy_dir = PROJECT_ROOT / "src"
-    for filename in ("config.json", "history.json"):
+    for filename in ("history.json",):
         dest = ud / filename
         if dest.exists():
             continue

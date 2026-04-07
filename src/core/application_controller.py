@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from core.interfaces import SmartSortView
-from core.log_events import LogEntry
+from core.log_events import LogEntry, normalize_log_entry
 from core.sorting_service import SortingService
 from core.undo_manager import UndoManager
 from core.watcher import DirectoryWatcher
@@ -420,7 +420,7 @@ class ApplicationController:
         return safe
 
     def _log(self, message: object) -> None:
-        entry = message if isinstance(message, LogEntry) else LogEntry.from_text(str(message))
+        entry = normalize_log_entry(message)
         try:
             self.view.dispatch_to_ui(lambda: self.view.add_log_entry(entry))
         except Exception as exc:
